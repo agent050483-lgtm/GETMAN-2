@@ -619,13 +619,7 @@ function getEnemyPhraseList(en) {
 
 let enemyVoiceCooldown = 0;
 
-const ENEMY_VOICE_OGG = {
-    'enemy_b1_1': [
-        'voice_b1_1_allah_akbar.ogg',
-        'voice_b1_1_hold_cossack.ogg',
-        'voice_b1_1_yatagan.ogg'
-    ]
-};
+const ENEMY_VOICE_OGG = {};
 let enemyVoiceAudio = null;
 function playEnemyOggVoice(en, text) {
     try {
@@ -1867,9 +1861,7 @@ function initLevel(levelIdx) {
     }
 
     hempBushes = lvl.flyingCar ? [] : [
-        { x: 1180, y: groundY - 56, w: 54, h: 54, taken: false },
-        { x: 3820, y: groundY - 56, w: 54, h: 54, taken: false },
-        { x: 6180, y: groundY - 56, w: 54, h: 54, taken: false }
+        { x: 1180, y: groundY - 110, w: 108, h: 108, taken: false }
     ];
     hempBuffTimer = 0;
     crates = lvl.flyingCar ? [] : (isLvl1OnlyBottom ? [
@@ -3420,6 +3412,49 @@ function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
             ctx.fillText(en.speechText, en.x + en.w / 2, by + 16);
             ctx.textAlign = "left";
             ctx.restore();
+        }
+    }
+
+    // Драбини (на передньому плані перед платформами, одним суцільним спрайтом)
+    for (let lad of ladders) {
+        if (sprites.ladder && sprites.ladder.complete && sprites.ladder.naturalWidth > 0) {
+            ctx.drawImage(sprites.ladder, lad.x, lad.y, lad.w, lad.h);
+        } else {
+            ctx.fillStyle = "#8d6e63";
+            ctx.fillRect(lad.x, lad.y, 8, lad.h);
+            ctx.fillRect(lad.x + lad.w - 8, lad.y, 8, lad.h);
+            for (let ry = lad.y + 20; ry < lad.y + lad.h; ry += 28) {
+                ctx.fillRect(lad.x, ry, lad.w, 6);
+            }
+        }
+    }
+
+    // Канати (на передньому плані перед платформами, одним суцільним спрайтом)
+    for (let rp of ropes) {
+        if (sprites.rope && sprites.rope.complete && sprites.rope.naturalWidth > 0) {
+            ctx.drawImage(sprites.rope, rp.x - 10, rp.y, 20, rp.h);
+        } else {
+            ctx.strokeStyle = "#d7b377";
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(rp.x, rp.y);
+            ctx.lineTo(rp.x, rp.y + rp.h);
+            ctx.stroke();
+        }
+    }
+
+    // Кущ коноплі (1 на рівень, збільшений у 2 рази, на передньому плані)
+    if (hempBushes && hempBushes.length) {
+        for (const hb of hempBushes) {
+            if (hb.taken) continue;
+            if (hempBushImg && hempBushImg.complete && hempBushImg.naturalWidth > 0) {
+                ctx.drawImage(hempBushImg, hb.x, hb.y, hb.w, hb.h);
+            } else {
+                ctx.fillStyle = "#2e7d32";
+                ctx.beginPath();
+                ctx.arc(hb.x + hb.w / 2, hb.y + hb.h / 2, hb.w / 2, 0, Math.PI * 2);
+                ctx.fill();
+            }
         }
     }
 
