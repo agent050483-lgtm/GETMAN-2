@@ -619,7 +619,13 @@ function getEnemyPhraseList(en) {
 
 let enemyVoiceCooldown = 0;
 
-const ENEMY_VOICE_OGG = {};
+const ENEMY_VOICE_OGG = {
+    'enemy_b1_1': [
+        'voice_b1_1_allah_akbar.ogg',
+        'voice_b1_1_hold_cossack.ogg',
+        'voice_b1_1_yatagan.ogg'
+    ]
+};
 let enemyVoiceAudio = null;
 function playEnemyOggVoice(en, text) {
     try {
@@ -1126,33 +1132,55 @@ const LEVELS = [
         flightDir: -1
     },
     {
-        era: 2,
-        shortTitle: "13. БОНУС: КАРТА ПЕРЕМОГИ",
-        desc: "Бонусний рівень після збору всіх 12 пазлів карти України!",
-        name: "РІВЕНЬ 13: БОНУС — КАРТА ПЕРЕМОГИ",
-        historyTitle: "СОБОРНА ТА ВІЛЬНА УКРАЇНА",
-        historyText: "Усі 12 пазлів карти України зібрано — відкрито бонусний політ над звільненою країною!",
-        sky: ["#0b3c5d", "#328cc1"],
-        ground: "#2b580c",
-        sceneType: "future_4",
-        bgKey: "future_bg_4",
-        flyingCar: true,
-        flightDir: -1,
+        era: 3,
+        shortTitle: "13. Князь Святослав Хоробрий",
+        desc: "Похід хороброго князя — «Іду на ви!». Бонусний рівень I.",
+        name: "БОНУС 13: КНЯЗЬ СВЯТОСЛАВ ХОРОБРИЙ",
+        historyTitle: "СВЯТОСЛАВ ХОРОБРИЙ (942–972)",
+        historyText: "Князь-воїн Київської Русі, який розгромив Хозарський каганат та прославився честю: перед походом завжди попереджав ворогів «Іду на ви!».",
+        sky: ["#1e3a5f", "#4a6fa5"],
+        ground: "#2f4f2f",
+        sceneType: "cossack_sich",
+        bgKey: "bg_sich",
         bonusAfterMap: true
     },
     {
-        era: 2,
-        shortTitle: "14. СУПЕРБОНУС: ЗОЛОТИЙ ТРИЗУБ",
-        desc: "Фінальний бонусний рівень після збору карти України!",
-        name: "РІВЕНЬ 14: СУПЕРБОНУС — ЗОЛОТИЙ ТРИЗУБ",
-        historyTitle: "ВЕЛИКА ПЕРЕМОГА",
-        historyText: "Останній бонусний рівень на честь незламної України!",
+        era: 3,
+        shortTitle: "14. Володимир Великий",
+        desc: "Хрещення Русі та Золотий Тризуб. Бонусний рівень II.",
+        name: "БОНУС 14: ВОЛОДИМИР ВЕЛИКИЙ",
+        historyTitle: "ВОЛОДИМИР ВЕЛИКИЙ (960–1015)",
+        historyText: "Великий князь Київський, який у 988 році охрестив Русь-Україну, об'єднав землі та карбував перші золоті й срібні монети зі своїм знаком — Тризубом.",
+        sky: ["#0b3c5d", "#328cc1"],
+        ground: "#2b580c",
+        sceneType: "cossack_village",
+        bgKey: "bg_village",
+        bonusAfterMap: true
+    },
+    {
+        era: 3,
+        shortTitle: "15. Ярослав Мудрий",
+        desc: "Золотий вік Києва та Руська Правда. Бонусний рівень III.",
+        name: "БОНУС 15: ЯРОСЛАВ МУДРИЙ",
+        historyTitle: "ЯРОСЛАВ МУДРИЙ (978–1054)",
+        historyText: "Створив перший звід законів «Руська Правда», звів Софійський собор і заснував першу бібліотеку. За його правління Київ став однією з найвеличніших столиць Європи.",
+        sky: ["#2c3e50", "#8e6e3e"],
+        ground: "#3a5a40",
+        sceneType: "cossack_sich",
+        bgKey: "bg_sich",
+        bonusAfterMap: true
+    },
+    {
+        era: 3,
+        shortTitle: "16. Король Данило Галицький",
+        desc: "Лев України та корона Європи. Бонусний рівень IV.",
+        name: "БОНУС 16: КОРОЛЬ ДАНИЛО ГАЛИЦЬКИЙ",
+        historyTitle: "ДАНИЛО ГАЛИЦЬКИЙ (1201–1264)",
+        historyText: "Перший король Русі-України, який заснував Львів і Холм, дав відсіч монгольській навалі та зміцнив західні рубежі держави.",
         sky: ["#142850", "#27496d"],
         ground: "#1b4332",
-        sceneType: "future_3",
-        bgKey: "future_bg_3",
-        flyingCar: true,
-        flightDir: -1,
+        sceneType: "cossack_village",
+        bgKey: "bg_village",
         bonusAfterMap: true
     }
 ];
@@ -1172,11 +1200,37 @@ function renderLevelsGrid() {
     if (!grid) return;
     grid.innerHTML = '';
 
+    const bonusUnlocked = (typeof isBonusEraUnlocked === 'function') ? isBonusEraUnlocked() : false;
+    const bonusTabBtn = document.getElementById('bonus-era-tab');
+    if (bonusTabBtn) {
+        bonusTabBtn.innerText = bonusUnlocked
+            ? '👑 IV. Бонус: Князі Русі-України (13–16)'
+            : '🔒 IV. Бонус: Князі (13–16)';
+    }
+
+    if (activeEraTab === 3 && !bonusUnlocked) {
+        const doneCnt = (typeof loadCompletedLevels === 'function') ? loadCompletedLevels().length : 0;
+        const mapCnt = (typeof getPlacedPuzzleCount === 'function') ? getPlacedPuzzleCount() : 0;
+        const lockBox = document.createElement('div');
+        lockBox.style.cssText = 'grid-column:1/-1;background:rgba(15,23,42,0.88);border:2px solid #facc15;border-radius:10px;padding:14px;text-align:center;color:#fef08a;font-weight:bold;';
+        lockBox.innerText = `🔒 Епоха «Князі Русі-України» (4 бонусні рівні) відкриється після проходження всіх 12 рівнів і збору карти України!\nПройдено рівнів: ${doneCnt}/12 | Карта України: ${mapCnt}/12`;
+        grid.appendChild(lockBox);
+    }
+
     LEVELS.forEach((lvl, idx) => {
         if (lvl.era !== activeEraTab) return;
+        const isLockedBonus = !!lvl.bonusAfterMap && !bonusUnlocked;
         const card = document.createElement('div');
-        card.className = 'level-card';
-        card.onclick = () => startLevel(idx);
+        card.className = 'level-card' + (isLockedBonus ? ' locked-bonus' : '');
+        card.onclick = () => {
+            if (isLockedBonus) {
+                const doneCnt = (typeof loadCompletedLevels === 'function') ? loadCompletedLevels().length : 0;
+                const mapCnt = (typeof getPlacedPuzzleCount === 'function') ? getPlacedPuzzleCount() : 0;
+                alert(`Щоб відкрити бонусний рівень, пройдіть усі 12 рівнів (${doneCnt}/12) та зберіть карту України (${mapCnt}/12).`);
+                return;
+            }
+            startLevel(idx);
+        };
 
         const cvs = document.createElement('canvas');
         cvs.className = 'level-thumb';
@@ -6751,18 +6805,30 @@ ukraineMapImg.loaded = false;
 ukraineMapImg.onload = () => { ukraineMapImg.loaded = true; if (typeof renderMapPuzzleUI === 'function') renderMapPuzzleUI(); };
 
 const UKRAINE_MAP_PIECES = [
-    { id: 0,  name: "Січ і Запоріжжя",        poly: [[0.56,0.54],[0.76,0.52],[0.81,0.63],[0.72,0.75],[0.58,0.72],[0.55,0.62]], nx: 0.56, ny: 0.54, nw: 0.24, nh: 0.24 },
-    { id: 1,  name: "Поділля і Галичина",      poly: [[0.20,0.34],[0.31,0.32],[0.35,0.44],[0.32,0.58],[0.21,0.56],[0.19,0.45]], nx: 0.20, ny: 0.34, nw: 0.16, nh: 0.24 },
-    { id: 2,  name: "Холодний Яр і Центр",     poly: [[0.41,0.44],[0.56,0.43],[0.61,0.55],[0.56,0.66],[0.42,0.64],[0.40,0.54]], nx: 0.42, ny: 0.44, nw: 0.20, nh: 0.22 },
-    { id: 3,  name: "Гетьманщина і Північ",    poly: [[0.48,0.12],[0.68,0.14],[0.72,0.26],[0.64,0.34],[0.49,0.31],[0.47,0.21]], nx: 0.48, ny: 0.12, nw: 0.24, nh: 0.22 },
-    { id: 4,  name: "АТО/ООС — Східний рубіж", poly: [[0.76,0.46],[0.94,0.48],[0.96,0.64],[0.86,0.73],[0.75,0.65],[0.74,0.55]], nx: 0.76, ny: 0.46, nw: 0.20, nh: 0.26 },
-    { id: 5,  name: "Зміїний і Причорномор'я", poly: [[0.37,0.66],[0.55,0.65],[0.59,0.77],[0.48,0.88],[0.35,0.82],[0.36,0.73]], nx: 0.37, ny: 0.66, nw: 0.22, nh: 0.22 },
-    { id: 6,  name: "Кримський міст — Крим",   poly: [[0.60,0.80],[0.79,0.77],[0.85,0.88],[0.74,0.97],[0.62,0.92],[0.58,0.86]], nx: 0.60, ny: 0.78, nw: 0.24, nh: 0.20 },
-    { id: 7,  name: "Південний фронт",          poly: [[0.54,0.68],[0.75,0.67],[0.79,0.77],[0.66,0.84],[0.53,0.79]], nx: 0.54, ny: 0.68, nw: 0.24, nh: 0.20 },
-    { id: 8,  name: "Київщина і Житомирщина",  poly: [[0.33,0.22],[0.50,0.20],[0.54,0.34],[0.46,0.44],[0.33,0.42],[0.31,0.32]], nx: 0.34, ny: 0.22, nw: 0.22, nh: 0.22 },
-    { id: 9,  name: "Слобожанщина",            poly: [[0.65,0.28],[0.85,0.30],[0.88,0.45],[0.76,0.52],[0.64,0.46],[0.63,0.36]], nx: 0.64, ny: 0.28, nw: 0.24, nh: 0.24 },
-    { id: 10, name: "Волинь і Карпати",        poly: [[0.07,0.18],[0.25,0.16],[0.31,0.29],[0.24,0.44],[0.09,0.41],[0.05,0.29]], nx: 0.08, ny: 0.18, nw: 0.22, nh: 0.26 },
-    { id: 11, name: "Буковина і Закарпаття",   poly: [[0.04,0.47],[0.21,0.46],[0.25,0.61],[0.18,0.74],[0.05,0.69],[0.02,0.58]], nx: 0.05, ny: 0.48, nw: 0.20, nh: 0.24 }
+    // Рівень 1 (Січ): Херсонська та Запорізька обл.
+    { id: 0,  name: "Херсонська та Запорізька обл.",   poly: [[0.56,0.58],[0.79,0.56],[0.83,0.68],[0.73,0.78],[0.54,0.76],[0.52,0.67]], nx: 0.52, ny: 0.56, nw: 0.31, nh: 0.22 },
+    // Рівень 2 (Хмельниччина): Хмельницька та Тернопільська обл.
+    { id: 1,  name: "Хмельницька та Тернопільська обл.", poly: [[0.18,0.29],[0.31,0.27],[0.35,0.40],[0.32,0.54],[0.19,0.52],[0.16,0.40]], nx: 0.16, ny: 0.27, nw: 0.19, nh: 0.27 },
+    // Рівень 3: Волинська та Рівненська обл.
+    { id: 2,  name: "Волинська та Рівненська обл.",    poly: [[0.08,0.08],[0.29,0.08],[0.31,0.26],[0.18,0.29],[0.09,0.24]], nx: 0.08, ny: 0.08, nw: 0.23, nh: 0.21 },
+    // Рівень 4 (Холодний Яр): Черкаська та Кіровоградська обл.
+    { id: 3,  name: "Черкаська та Кіровоградська обл.", poly: [[0.42,0.36],[0.61,0.35],[0.65,0.50],[0.58,0.62],[0.42,0.59],[0.40,0.47]], nx: 0.40, ny: 0.35, nw: 0.25, nh: 0.27 },
+    // Рівень 5 (АТО та ООС): Київська та Житомирська обл.
+    { id: 4,  name: "Київська та Житомирська обл.",    poly: [[0.30,0.12],[0.52,0.12],[0.55,0.33],[0.42,0.37],[0.30,0.33]], nx: 0.30, ny: 0.12, nw: 0.25, nh: 0.25 },
+    // Рівень 6 (Острів Зміїний): Одеська та Миколаївська обл.
+    { id: 5,  name: "Одеська та Миколаївська обл.",    poly: [[0.34,0.57],[0.54,0.57],[0.56,0.74],[0.45,0.89],[0.33,0.80]], nx: 0.33, ny: 0.57, nw: 0.23, nh: 0.32 },
+    // Рівень 7 (Чорнобаївка): Херсонська та Дніпропетровська обл.
+    { id: 6,  name: "Херсонська та Дніпропетровська обл.", poly: [[0.55,0.45],[0.76,0.43],[0.78,0.58],[0.66,0.75],[0.54,0.71],[0.52,0.57]], nx: 0.52, ny: 0.43, nw: 0.26, nh: 0.32 },
+    // Рівень 8 (Підрив Кримського моста): АР Крим та Донецька обл.
+    { id: 7,  name: "АР Крим та Донецька обл.",        poly: [[0.60,0.75],[0.78,0.74],[0.91,0.52],[0.94,0.65],[0.81,0.92],[0.64,0.95],[0.58,0.85]], nx: 0.58, ny: 0.52, nw: 0.36, nh: 0.43 },
+    // Рівень 9: Луганська та Харківська обл.
+    { id: 8,  name: "Луганська та Харківська обл.",    poly: [[0.68,0.28],[0.96,0.32],[0.97,0.55],[0.82,0.54],[0.67,0.45]], nx: 0.67, ny: 0.28, nw: 0.30, nh: 0.27 },
+    // Рівень 10: Полтавська та Сумська обл.
+    { id: 9,  name: "Полтавська та Сумська обл.",      poly: [[0.54,0.10],[0.74,0.12],[0.77,0.31],[0.68,0.44],[0.55,0.42],[0.53,0.24]], nx: 0.53, ny: 0.10, nw: 0.24, nh: 0.34 },
+    // Рівень 11: Чернігівська та Вінницька обл.
+    { id: 10, name: "Чернігівська та Вінницька обл.",  poly: [[0.29,0.35],[0.44,0.35],[0.46,0.55],[0.31,0.56]], nx: 0.29, ny: 0.35, nw: 0.17, nh: 0.21 },
+    // Рівень 12: Львівська та Закарпатська обл. (Західний рубіж)
+    { id: 11, name: "Львівська та Закарпатська обл.",  poly: [[0.03,0.25],[0.19,0.24],[0.21,0.48],[0.14,0.62],[0.02,0.56]], nx: 0.02, ny: 0.24, nw: 0.19, nh: 0.38 }
 ];
 
 const MAP_STORAGE_KEY = 'getman_ukraine_map_v1';
@@ -6798,7 +6864,39 @@ function getPlacedPuzzleCount() {
     return mapPuzzleState.placed.filter(Boolean).length;
 }
 
+
+const COMPLETED_LEVELS_KEY = 'getman_completed_levels_v1';
+function loadCompletedLevels() {
+    try {
+        const raw = localStorage.getItem(COMPLETED_LEVELS_KEY);
+        if (raw) {
+            const arr = JSON.parse(raw);
+            if (Array.isArray(arr)) return arr.filter(i => typeof i === 'number');
+        }
+    } catch (e) {}
+    return [];
+}
+function markLevelCompleted(idx) {
+    if (idx < 0 || idx >= 12) return;
+    const list = loadCompletedLevels();
+    if (!list.includes(idx)) {
+        list.push(idx);
+        try { localStorage.setItem(COMPLETED_LEVELS_KEY, JSON.stringify(list)); } catch (e) {}
+    }
+}
+function areAll12LevelsCompleted() {
+    const list = loadCompletedLevels();
+    for (let i = 0; i < 12; i++) {
+        if (!list.includes(i)) return false;
+    }
+    return true;
+}
+function isBonusEraUnlocked() {
+    return areAll12LevelsCompleted() && getPlacedPuzzleCount() >= 12;
+}
+
 function awardLevelPuzzlePiece(levelIdx) {
+    markLevelCompleted(levelIdx);
     const pieceId = levelIdx % 12;
     if (!mapPuzzleState.placed[pieceId] && !mapPuzzleState.inventory.includes(pieceId)) {
         mapPuzzleState.inventory.push(pieceId);
@@ -6828,6 +6926,7 @@ function openMapPuzzleModal(focusPieceId = null) {
         selectedPuzzlePieceId = null;
     }
     modal.classList.remove('hidden');
+    if (typeof initMapPuzzleCanvasEvents === 'function') initMapPuzzleCanvasEvents();
     renderMapPuzzleUI();
 }
 
@@ -6887,11 +6986,14 @@ function renderMapPuzzleUI() {
     const mapX = 36, mapY = 20, mapW = W - 72, mapH = H - 40;
     mapSlotsRects = [];
 
-    // Real Ukraine oblasts map background (dimmed silhouette)
+    const allPlaced = (getPlacedPuzzleCount() === UKRAINE_MAP_PIECES.length);
+    // Base Ukraine oblasts map: black-and-white until all 12 puzzles are placed, then full color!
     ctx.save();
     if (ukraineMapImg && ukraineMapImg.complete && ukraineMapImg.naturalWidth > 0) {
-        ctx.globalAlpha = 0.24;
+        ctx.filter = allPlaced ? 'none' : 'grayscale(100%) contrast(1.08) brightness(0.9)';
+        ctx.globalAlpha = allPlaced ? 1.0 : 0.72;
         ctx.drawImage(ukraineMapImg, mapX, mapY, mapW, mapH);
+        ctx.filter = 'none';
         ctx.globalAlpha = 1.0;
     } else {
         drawUkraineSilhouettePath(ctx, mapX, mapY, mapW, mapH);
@@ -7023,6 +7125,9 @@ function initMapPuzzleCanvasEvents() {
             saveMapPuzzleState();
             if (typeof playSfx === 'function') playSfx('pickup');
             renderMapPuzzleUI();
+            if (mapPuzzleState.inventory.length === 0) {
+                setTimeout(() => showPostPuzzleNavPrompt(), 550);
+            }
         } else {
             const statusEl = document.getElementById('map-puzzle-status');
             if (statusEl) {
