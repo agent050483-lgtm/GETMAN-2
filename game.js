@@ -253,6 +253,12 @@ const SPRITE_PATHS = {
     enemy_b1_1_walk_3: 'enemy_b1_1_walk_3.png',
     enemy_b1_1_walk_4: 'enemy_b1_1_walk_4.png',
     enemy_b1_1_walk_5: 'enemy_b1_1_walk_5.png',
+    enemy_b1_1_shoot_0: 'enemy_b1_1_shoot_0.png',
+    enemy_b1_1_shoot_1: 'enemy_b1_1_shoot_1.png',
+    enemy_b1_1_shoot_2: 'enemy_b1_1_shoot_2.png',
+    enemy_b1_1_shoot_3: 'enemy_b1_1_shoot_3.png',
+    enemy_b1_1_shoot_4: 'enemy_b1_1_shoot_4.png',
+    enemy_b1_1_shoot_5: 'enemy_b1_1_shoot_5.png',
     enemy_b1_2: 'enemy_b1_2.png', // Яничар-стрілець
     enemy_b1_3: 'enemy_b1_3.png', // Ординець-нападник
     enemy_b1_3_walk_0: 'enemy_b1_3_walk_0.png',
@@ -1421,6 +1427,8 @@ let ropes = [];
 let enemies = [];
 let items = [];
 let projectiles = [];
+    enemyBullets = [];
+let enemyBullets = [];
 let particles = [];
 let futureObstacles = [];
 let futureExplosions = [];
@@ -2687,6 +2695,30 @@ function update() {
     }
 
     if (player.invulnTimer > 0) player.invulnTimer--;
+    for (let i = enemyBullets.length - 1; i >= 0; i--) {
+        const b = enemyBullets[i];
+        b.x += b.vx;
+        b.y += (b.vy || 0);
+        b.life = (b.life || 90) - 1;
+        let hit = false;
+        if (player.invulnTimer === 0 &&
+            rectIntersect(player.x + 8, player.y + 8, player.w - 16, player.h - 14, b.x - 6, b.y - 6, 12, 12)) {
+            player.hp = Math.max(0, player.hp - (b.damage || 0.5));
+            player.invulnTimer = 40;
+            if (typeof playSfx === 'function') playSfx('enemy_hit');
+            spawnParticles(player.x + player.w * 0.5, player.y + player.h * 0.4, '#ff4d4d', 12);
+            updateHUD();
+            hit = true;
+            if (player.hp <= 0) {
+                enemyBullets.splice(i, 1);
+                endLevel(false);
+                return;
+            }
+        }
+        if (hit || b.life <= 0 || b.x < -60 || b.x > (player.flyingCar ? ERA3_LEVEL_WIDTH : LEVEL_WIDTH) + 60) {
+            enemyBullets.splice(i, 1);
+        }
+    }
     if (player.flyingCar) era3LevelTimer++;
     if (laserTimer > 0) laserTimer--;
     for (let i = futureExplosions.length - 1; i >= 0; i--) {
@@ -2806,6 +2838,35 @@ function update() {
                 en.axeSwingTimer = 0;
                 en.walkAnimTimer = (en.walkAnimTimer || 0) + 1;
                 en.x += en.vx;
+            }
+
+            // Яничар (enemy_b1_1 / enemy_b1_2): стрільба при наближенні героя
+            const isJanissaryShooter = (en.spriteKey === 'enemy_b1_1' || en.spriteKey === 'enemy_b1_2');
+            if (isJanissaryShooter) {
+                if ((en.shootCooldown || 0) > 0) en.shootCooldown--;
+                const shootRange = 430;
+                if ((en.shootTimer || 0) > 0) {
+                    en.shootTimer--;
+                    en.facingDir = distX >= 0 ? 1 : -1;
+                    if (en.shootTimer === 16 && !en._shotFired) {
+                        en._shotFired = true;
+                        const dir = en.facingDir;
+                        enemyBullets.push({
+                            x: en.x + en.w * 0.5 + dir * (en.w * 0.65),
+                            y: en.y + en.h * 0.34,
+                            vx: dir * 9.2,
+                            vy: 0,
+                            damage: 0.5,
+                            life: 95
+                        });
+                        if (typeof playSfx === 'function') playSfx('pistol');
+                    }
+                } else if (Math.abs(distX) <= shootRange && distY <= 140 && (en.shootCooldown || 0) <= 0) {
+                    en.facingDir = distX >= 0 ? 1 : -1;
+                    en.shootTimer = 48; // 6 кадрів по 8 тіків
+                    en.shootCooldown = 115;
+                    en._shotFired = false;
+                }
             }
 
             // Жорстка межа, щоб вороги не заходили ЗА прапор фінішу
@@ -3393,12 +3454,21 @@ function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
                 }
             }
         } else if (isJanissaryFast || isJanissarySlow) {
-            const animDiv = isJanissaryFast ? 8 : 15;
-            const walkIdx = Math.floor((en.walkAnimTimer || 0) / animDiv) % 6;
-            const walkSpr = sprites[`enemy_b1_1_walk_${walkIdx}`];
-            if (walkSpr && walkSpr.loaded) {
-                enemySprite = walkSpr;
-                usingFrameAnim = true;
+            if ((en.shootTimer || 0) > 0) {
+                const shootIdx = Math.min(5, Math.floor((48 - en.shootTimer) / 8));
+                const shootSpr = sprites[`enemy_b1_1_shoot_${shootIdx}`];
+                if (shootSpr && shootSpr.loaded) {
+                    enemySprite = shootSpr;
+                    usingFrameAnim = true;
+                }
+            } else {
+                const animDiv = isJanissaryFast ? 8 : 15;
+                const walkIdx = Math.floor((en.walkAnimTimer || 0) / animDiv) % 6;
+                const walkSpr = sprites[`enemy_b1_1_walk_${walkIdx}`];
+                if (walkSpr && walkSpr.loaded) {
+                    enemySprite = walkSpr;
+                    usingFrameAnim = true;
+                }
             }
         } else if (isHordeRaider) {
             const walkIdx = Math.floor((en.walkAnimTimer || 0) / 11) % 6;
@@ -3669,6 +3739,19 @@ function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
         }
     }
     ctx.restore();
+
+    // Кулі яничарів
+    for (const b of enemyBullets) {
+        ctx.save();
+        ctx.fillStyle = '#ffd166';
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ff5400';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+    }
 
     for (let p of projectiles) {
         if (p.type === 'laser') {
