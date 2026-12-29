@@ -865,9 +865,54 @@ button:active {
     font-weight: bold;
     cursor: pointer;
 }
-.map-puzzle-box { max-width: 720px; width: 92%; }
-#mapPuzzleCanvas { width: 100%; max-width: 640px; height: auto; border-radius: 8px; border: 2px solid #d97706; display: block; margin: 10px auto; cursor: pointer; }
-.puzzle-tray { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 10px 0; }
+.map-puzzle-box {
+    position: relative;
+    max-width: 720px;
+    width: 94%;
+    max-height: 94vh;
+    overflow-y: auto;
+    padding: 12px 16px;
+    box-sizing: border-box;
+}
+.map-close-x {
+    position: sticky;
+    top: 4px;
+    float: right;
+    z-index: 20;
+    background: #b91c1c;
+    color: #fff;
+    border: 2px solid #fde047;
+    border-radius: 50%;
+    width: 34px;
+    height: 34px;
+    font-size: 18px;
+    font-weight: bold;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+#mapPuzzleCanvas {
+    width: auto;
+    max-width: 100%;
+    max-height: 54vh;
+    height: auto;
+    border-radius: 8px;
+    border: 2px solid #d97706;
+    display: block;
+    margin: 6px auto;
+    cursor: pointer;
+}
+.puzzle-tray { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 6px 0; }
+@media (max-height: 520px) {
+    .map-puzzle-box { padding: 8px 12px; max-height: 96vh; }
+    .map-puzzle-box h2 { font-size: 16px; margin: 0 0 2px; }
+    #map-puzzle-status { font-size: 12px; margin: 2px 0; }
+    #mapPuzzleCanvas { max-height: 46vh; margin: 4px auto; }
+    .puzzle-piece-btn { padding: 4px 8px; font-size: 12px; }
+    .map-puzzle-box .modal-actions button { padding: 5px 14px; font-size: 13px; }
+}
 .puzzle-piece-btn { background: #1e293b; color: #f8fafc; border: 2px solid #64748b; border-radius: 6px; padding: 6px 10px; cursor: pointer; font-weight: bold; }
 .puzzle-piece-btn.active { background: #d97706; border-color: #fde047; color: #fffbeb; }
 .puzzle-empty-note { color: #e2e8f0; font-size: 14px; padding: 6px; }
