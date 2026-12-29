@@ -247,6 +247,12 @@ const SPRITE_PATHS = {
 
     // 6 ОКРЕМИХ ВОРОГІВ ДЛЯ БЛОКУ 1 (Козацька доба)
     enemy_b1_1: 'enemy_b1_1.png', // Яничар-мечник
+    enemy_b1_1_walk_0: 'enemy_b1_1_walk_0.png',
+    enemy_b1_1_walk_1: 'enemy_b1_1_walk_1.png',
+    enemy_b1_1_walk_2: 'enemy_b1_1_walk_2.png',
+    enemy_b1_1_walk_3: 'enemy_b1_1_walk_3.png',
+    enemy_b1_1_walk_4: 'enemy_b1_1_walk_4.png',
+    enemy_b1_1_walk_5: 'enemy_b1_1_walk_5.png',
     enemy_b1_2: 'enemy_b1_2.png', // Яничар-стрілець
     enemy_b1_3: 'enemy_b1_3.png', // Ординець-нападник
     enemy_b1_3_walk_0: 'enemy_b1_3_walk_0.png',
@@ -821,7 +827,7 @@ function toggleMute() {
 const ERA_ENEMY_TYPES = {
     0: [
         {
-            spriteKey: 'enemy_b1_2', fallbackKey: 'enemy_era0', label: 'Яничар-стрілець', hp: 2, vx: -1.6, flying: false,
+            spriteKey: 'enemy_b1_2', fallbackKey: 'enemy_era0', label: 'Яничар-стрілець', hp: 2, vx: -1.15, flying: false,
             country: 'Османська імперія',
             weapon: 'Фітільний мушкет, ятаган та кинджал',
             lore: 'Елітна регулярна піхота Османської імперії. Яничари славилися влучною стрільбою з довгих рушниць та запеклим ближнім боєм.'
@@ -851,7 +857,7 @@ const ERA_ENEMY_TYPES = {
             lore: 'Служилий піхотинець Московського царства. Використовував довгий бердиш як для рубаючих ударів, так і як підставку для стрільби з пищалі.'
         },
         {
-            spriteKey: 'enemy_b1_1', fallbackKey: 'enemy_era0', label: 'Яничар-ветеран', hp: 3, vx: 1.9, flying: false,
+            spriteKey: 'enemy_b1_1', fallbackKey: 'enemy_era0', label: 'Яничар-ветеран', hp: 3, vx: 2.55, flying: false,
             country: 'Османська імперія',
             weapon: 'Кремнієва рушниця та бойовий ятаган',
             lore: 'Загартований у походах воїн султанської гвардії, озброєний важкою рушницею з порохівницею на поясі.'
@@ -3366,6 +3372,8 @@ function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
         }
         const isStreltsy = (en.spriteKey === 'enemy_b1_6');
         const isHordeRaider = (en.spriteKey === 'enemy_b1_3');
+        const isJanissaryFast = (en.spriteKey === 'enemy_b1_1');
+        const isJanissarySlow = (en.spriteKey === 'enemy_b1_2');
         const isPikeman = (en.spriteKey === 'enemy_b1_5');
         let usingFrameAnim = false;
         if (isStreltsy) {
@@ -3383,6 +3391,14 @@ function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
                     enemySprite = walkSpr;
                     usingFrameAnim = true;
                 }
+            }
+        } else if (isJanissaryFast || isJanissarySlow) {
+            const animDiv = isJanissaryFast ? 8 : 15;
+            const walkIdx = Math.floor((en.walkAnimTimer || 0) / animDiv) % 6;
+            const walkSpr = sprites[`enemy_b1_1_walk_${walkIdx}`];
+            if (walkSpr && walkSpr.loaded) {
+                enemySprite = walkSpr;
+                usingFrameAnim = true;
             }
         } else if (isHordeRaider) {
             const walkIdx = Math.floor((en.walkAnimTimer || 0) / 11) % 6;
