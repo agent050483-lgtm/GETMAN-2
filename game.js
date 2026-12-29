@@ -1427,7 +1427,6 @@ let ropes = [];
 let enemies = [];
 let items = [];
 let projectiles = [];
-    enemyBullets = [];
 let enemyBullets = [];
 let particles = [];
 let futureObstacles = [];
@@ -1881,6 +1880,7 @@ function initLevel(levelIdx) {
         : 0;
     cameraY = isLeftFlight ? 0 : Math.max(0, player.y - canvas.height * 0.65);
     projectiles = [];
+    enemyBullets = [];
     particles = [];
 
     platforms = buildLevelPlatforms(lvl, groundY);
