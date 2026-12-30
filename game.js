@@ -514,7 +514,35 @@ bgSnakeVideo.addEventListener('ended', () => {
     bgSnakeVideo.play().catch(() => {});
 });
 
+// Відео заднього фону для рівня 4 «Холодний Яр та УНР»
+const bgKholodnyiVideo = document.createElement('video');
+bgKholodnyiVideo.src = 'kholodnyi_yar_bg.mp4';
+bgKholodnyiVideo.loop = true;
+bgKholodnyiVideo.muted = true;
+bgKholodnyiVideo.autoplay = true;
+bgKholodnyiVideo.playsInline = true;
+bgKholodnyiVideo.setAttribute('playsinline', '');
+bgKholodnyiVideo.setAttribute('muted', '');
+bgKholodnyiVideo.preload = 'metadata';
+bgKholodnyiVideo.ready = false;
+
+bgKholodnyiVideo.addEventListener('loadeddata', () => {
+    bgKholodnyiVideo.ready = true;
+    bgKholodnyiVideo.play().catch(() => {});
+});
+bgKholodnyiVideo.addEventListener('canplay', () => {
+    bgKholodnyiVideo.ready = true;
+    if (bgKholodnyiVideo.paused) bgKholodnyiVideo.play().catch(() => {});
+});
+bgKholodnyiVideo.addEventListener('ended', () => {
+    bgKholodnyiVideo.currentTime = 0;
+    bgKholodnyiVideo.play().catch(() => {});
+});
+
 function ensureBgVideosPlaying() {
+    if (bgKholodnyiVideo && bgKholodnyiVideo.paused && bgKholodnyiVideo.readyState >= 2) {
+        bgKholodnyiVideo.play().catch(() => {});
+    }
     if (bgSnakeVideo && bgSnakeVideo.paused && bgSnakeVideo.readyState >= 2) {
         bgSnakeVideo.play().catch(() => {});
     }
@@ -3069,12 +3097,14 @@ function drawBackground() {
     const lvl = LEVELS[currentLevelIdx];
     groundY = (typeof getGroundY === 'function') ? getGroundY() : Math.round(canvas.height * 0.78);
     if (currentLevelIdx === 3) {
-        if (kholodnyiYarBgImg && kholodnyiYarBgImg.complete && kholodnyiYarBgImg.naturalWidth > 0) {
-            const bgW = canvas.width;
-            const bgH = canvas.height;
-            const scrollOffset = ((cameraX * 0.22) % bgW + bgW) % bgW;
-            ctx.drawImage(kholodnyiYarBgImg, -scrollOffset, 0, bgW, bgH);
-            ctx.drawImage(kholodnyiYarBgImg, bgW - scrollOffset, 0, bgW, bgH);
+        const bgW = canvas.width;
+        const bgH = canvas.height;
+        ensureBgVideosPlaying();
+        const kholodnyiSrc = (bgKholodnyiVideo && bgKholodnyiVideo.ready && bgKholodnyiVideo.readyState >= 2)
+            ? bgKholodnyiVideo
+            : (kholodnyiYarBgImg && kholodnyiYarBgImg.complete && kholodnyiYarBgImg.naturalWidth > 0 ? kholodnyiYarBgImg : null);
+        if (kholodnyiSrc) {
+            drawMirroredParallax(kholodnyiSrc, bgW, bgH, 0.22);
         } else {
             const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
             grad.addColorStop(0, '#1e3c72');
