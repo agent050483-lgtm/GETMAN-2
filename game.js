@@ -6897,40 +6897,642 @@ function dismissRotateWarning() {
 })();
 
 
-// ================= КАРТА УКРАЇНИ ПО ОБЛАСТЯХ (12 ПАЗЛІВ) =================
-const ukraineMapImg = new Image();
-ukraineMapImg.src = 'ukraine_map_oblasts.png';
-ukraineMapImg.loaded = false;
-ukraineMapImg.onload = () => { ukraineMapImg.loaded = true; if (typeof renderMapPuzzleUI === 'function') renderMapPuzzleUI(); };
+// ================= КАРТА УКРАЇНИ ПО ОБЛАСТЯХ (24 ПАЗЛИ / 12 РІВНІВ) =================
+const ukraineMapBwImg = new Image();
+ukraineMapBwImg.src = 'ukraine_map_bw.png';
+ukraineMapBwImg.loaded = false;
+ukraineMapBwImg.onload = () => { ukraineMapBwImg.loaded = true; if (typeof renderMapPuzzleUI === 'function') renderMapPuzzleUI(); };
+
+const ukraineMapColorImg = new Image();
+ukraineMapColorImg.src = 'ukraine_map_color.png';
+ukraineMapColorImg.loaded = false;
+ukraineMapColorImg.onload = () => { ukraineMapColorImg.loaded = true; if (typeof renderMapPuzzleUI === 'function') renderMapPuzzleUI(); };
+
+const ukraineOblastsSheetImg = new Image();
+ukraineOblastsSheetImg.src = 'ukraine_oblasts_sheet.jpg';
+ukraineOblastsSheetImg.loaded = false;
+ukraineOblastsSheetImg.onload = () => { ukraineOblastsSheetImg.loaded = true; if (typeof renderMapPuzzleUI === 'function') renderMapPuzzleUI(); };
 
 const UKRAINE_MAP_PIECES = [
-    // Рівень 1 (Січ): Херсонська та Запорізька обл.
-    { id: 0,  name: "Херсонська та Запорізька обл.",   poly: [[0.56,0.58],[0.79,0.56],[0.83,0.68],[0.73,0.78],[0.54,0.76],[0.52,0.67]], nx: 0.52, ny: 0.56, nw: 0.31, nh: 0.22 },
-    // Рівень 2 (Хмельниччина): Хмельницька та Тернопільська обл.
-    { id: 1,  name: "Хмельницька та Тернопільська обл.", poly: [[0.18,0.29],[0.31,0.27],[0.35,0.40],[0.32,0.54],[0.19,0.52],[0.16,0.40]], nx: 0.16, ny: 0.27, nw: 0.19, nh: 0.27 },
-    // Рівень 3: Волинська та Рівненська обл.
-    { id: 2,  name: "Волинська та Рівненська обл.",    poly: [[0.08,0.08],[0.29,0.08],[0.31,0.26],[0.18,0.29],[0.09,0.24]], nx: 0.08, ny: 0.08, nw: 0.23, nh: 0.21 },
-    // Рівень 4 (Холодний Яр): Черкаська та Кіровоградська обл.
-    { id: 3,  name: "Черкаська та Кіровоградська обл.", poly: [[0.42,0.36],[0.61,0.35],[0.65,0.50],[0.58,0.62],[0.42,0.59],[0.40,0.47]], nx: 0.40, ny: 0.35, nw: 0.25, nh: 0.27 },
-    // Рівень 5 (АТО та ООС): Київська та Житомирська обл.
-    { id: 4,  name: "Київська та Житомирська обл.",    poly: [[0.30,0.12],[0.52,0.12],[0.55,0.33],[0.42,0.37],[0.30,0.33]], nx: 0.30, ny: 0.12, nw: 0.25, nh: 0.25 },
-    // Рівень 6 (Острів Зміїний): Одеська та Миколаївська обл.
-    { id: 5,  name: "Одеська та Миколаївська обл.",    poly: [[0.34,0.57],[0.54,0.57],[0.56,0.74],[0.45,0.89],[0.33,0.80]], nx: 0.33, ny: 0.57, nw: 0.23, nh: 0.32 },
-    // Рівень 7 (Чорнобаївка): Херсонська та Дніпропетровська обл.
-    { id: 6,  name: "Херсонська та Дніпропетровська обл.", poly: [[0.55,0.45],[0.76,0.43],[0.78,0.58],[0.66,0.75],[0.54,0.71],[0.52,0.57]], nx: 0.52, ny: 0.43, nw: 0.26, nh: 0.32 },
-    // Рівень 8 (Підрив Кримського моста): АР Крим та Донецька обл.
-    { id: 7,  name: "АР Крим та Донецька обл.",        poly: [[0.60,0.75],[0.78,0.74],[0.91,0.52],[0.94,0.65],[0.81,0.92],[0.64,0.95],[0.58,0.85]], nx: 0.58, ny: 0.52, nw: 0.36, nh: 0.43 },
-    // Рівень 9: Луганська та Харківська обл.
-    { id: 8,  name: "Луганська та Харківська обл.",    poly: [[0.68,0.28],[0.96,0.32],[0.97,0.55],[0.82,0.54],[0.67,0.45]], nx: 0.67, ny: 0.28, nw: 0.30, nh: 0.27 },
-    // Рівень 10: Полтавська та Сумська обл.
-    { id: 9,  name: "Полтавська та Сумська обл.",      poly: [[0.54,0.10],[0.74,0.12],[0.77,0.31],[0.68,0.44],[0.55,0.42],[0.53,0.24]], nx: 0.53, ny: 0.10, nw: 0.24, nh: 0.34 },
-    // Рівень 11: Чернігівська та Вінницька обл.
-    { id: 10, name: "Чернігівська та Вінницька обл.",  poly: [[0.29,0.35],[0.44,0.35],[0.46,0.55],[0.31,0.56]], nx: 0.29, ny: 0.35, nw: 0.17, nh: 0.21 },
-    // Рівень 12: Львівська та Закарпатська обл. (Західний рубіж)
-    { id: 11, name: "Львівська та Закарпатська обл.",  poly: [[0.03,0.25],[0.19,0.24],[0.21,0.48],[0.14,0.62],[0.02,0.56]], nx: 0.02, ny: 0.24, nw: 0.19, nh: 0.38 }
+    {
+        "id": 0,
+        "level": 0,
+        "name": "Херсонська обл.",
+        "poly": [
+            [
+                0.52,
+                0.66
+            ],
+            [
+                0.71,
+                0.63
+            ],
+            [
+                0.74,
+                0.77
+            ],
+            [
+                0.54,
+                0.77
+            ],
+            [
+                0.49,
+                0.71
+            ]
+        ],
+        "cx": 0.62,
+        "cy": 0.71
+    },
+    {
+        "id": 1,
+        "level": 0,
+        "name": "Запорізька обл.",
+        "poly": [
+            [
+                0.67,
+                0.53
+            ],
+            [
+                0.84,
+                0.54
+            ],
+            [
+                0.83,
+                0.71
+            ],
+            [
+                0.72,
+                0.75
+            ],
+            [
+                0.66,
+                0.64
+            ]
+        ],
+        "cx": 0.75,
+        "cy": 0.63
+    },
+    {
+        "id": 2,
+        "level": 1,
+        "name": "Хмельницька обл.",
+        "poly": [
+            [
+                0.23,
+                0.24
+            ],
+            [
+                0.32,
+                0.23
+            ],
+            [
+                0.33,
+                0.47
+            ],
+            [
+                0.25,
+                0.47
+            ]
+        ],
+        "cx": 0.28,
+        "cy": 0.35
+    },
+    {
+        "id": 3,
+        "level": 1,
+        "name": "Тернопільська обл.",
+        "poly": [
+            [
+                0.17,
+                0.26
+            ],
+            [
+                0.24,
+                0.25
+            ],
+            [
+                0.25,
+                0.47
+            ],
+            [
+                0.19,
+                0.47
+            ]
+        ],
+        "cx": 0.21,
+        "cy": 0.36
+    },
+    {
+        "id": 4,
+        "level": 2,
+        "name": "Волинська обл.",
+        "poly": [
+            [
+                0.1,
+                0.07
+            ],
+            [
+                0.22,
+                0.07
+            ],
+            [
+                0.23,
+                0.25
+            ],
+            [
+                0.11,
+                0.24
+            ]
+        ],
+        "cx": 0.16,
+        "cy": 0.16
+    },
+    {
+        "id": 5,
+        "level": 2,
+        "name": "Рівненська обл.",
+        "poly": [
+            [
+                0.21,
+                0.08
+            ],
+            [
+                0.32,
+                0.11
+            ],
+            [
+                0.3,
+                0.25
+            ],
+            [
+                0.22,
+                0.25
+            ]
+        ],
+        "cx": 0.26,
+        "cy": 0.18
+    },
+    {
+        "id": 6,
+        "level": 3,
+        "name": "Черкаська обл.",
+        "poly": [
+            [
+                0.43,
+                0.34
+            ],
+            [
+                0.6,
+                0.34
+            ],
+            [
+                0.59,
+                0.45
+            ],
+            [
+                0.43,
+                0.44
+            ]
+        ],
+        "cx": 0.51,
+        "cy": 0.39
+    },
+    {
+        "id": 7,
+        "level": 3,
+        "name": "Кіровоградська обл.",
+        "poly": [
+            [
+                0.42,
+                0.43
+            ],
+            [
+                0.61,
+                0.44
+            ],
+            [
+                0.6,
+                0.56
+            ],
+            [
+                0.44,
+                0.54
+            ]
+        ],
+        "cx": 0.52,
+        "cy": 0.49
+    },
+    {
+        "id": 8,
+        "level": 4,
+        "name": "Київська обл.",
+        "poly": [
+            [
+                0.41,
+                0.13
+            ],
+            [
+                0.54,
+                0.14
+            ],
+            [
+                0.54,
+                0.35
+            ],
+            [
+                0.43,
+                0.35
+            ]
+        ],
+        "cx": 0.48,
+        "cy": 0.25
+    },
+    {
+        "id": 9,
+        "level": 4,
+        "name": "Житомирська обл.",
+        "poly": [
+            [
+                0.29,
+                0.12
+            ],
+            [
+                0.43,
+                0.14
+            ],
+            [
+                0.43,
+                0.34
+            ],
+            [
+                0.31,
+                0.32
+            ]
+        ],
+        "cx": 0.36,
+        "cy": 0.23
+    },
+    {
+        "id": 10,
+        "level": 5,
+        "name": "Одеська обл.",
+        "poly": [
+            [
+                0.38,
+                0.52
+            ],
+            [
+                0.51,
+                0.56
+            ],
+            [
+                0.52,
+                0.75
+            ],
+            [
+                0.43,
+                0.88
+            ],
+            [
+                0.35,
+                0.78
+            ]
+        ],
+        "cx": 0.44,
+        "cy": 0.68
+    },
+    {
+        "id": 11,
+        "level": 5,
+        "name": "Миколаївська обл.",
+        "poly": [
+            [
+                0.48,
+                0.53
+            ],
+            [
+                0.63,
+                0.54
+            ],
+            [
+                0.62,
+                0.68
+            ],
+            [
+                0.51,
+                0.68
+            ]
+        ],
+        "cx": 0.56,
+        "cy": 0.61
+    },
+    {
+        "id": 12,
+        "level": 6,
+        "name": "Дніпропетровська обл.",
+        "poly": [
+            [
+                0.59,
+                0.4
+            ],
+            [
+                0.77,
+                0.41
+            ],
+            [
+                0.76,
+                0.56
+            ],
+            [
+                0.6,
+                0.55
+            ]
+        ],
+        "cx": 0.68,
+        "cy": 0.48
+    },
+    {
+        "id": 13,
+        "level": 6,
+        "name": "Донецька обл.",
+        "poly": [
+            [
+                0.77,
+                0.45
+            ],
+            [
+                0.91,
+                0.45
+            ],
+            [
+                0.88,
+                0.69
+            ],
+            [
+                0.76,
+                0.66
+            ]
+        ],
+        "cx": 0.83,
+        "cy": 0.57
+    },
+    {
+        "id": 14,
+        "level": 7,
+        "name": "АР Крим",
+        "poly": [
+            [
+                0.61,
+                0.78
+            ],
+            [
+                0.84,
+                0.77
+            ],
+            [
+                0.87,
+                0.97
+            ],
+            [
+                0.67,
+                0.96
+            ],
+            [
+                0.6,
+                0.86
+            ]
+        ],
+        "cx": 0.74,
+        "cy": 0.87
+    },
+    {
+        "id": 15,
+        "level": 7,
+        "name": "Луганська обл.",
+        "poly": [
+            [
+                0.86,
+                0.34
+            ],
+            [
+                0.99,
+                0.36
+            ],
+            [
+                0.98,
+                0.6
+            ],
+            [
+                0.86,
+                0.57
+            ]
+        ],
+        "cx": 0.92,
+        "cy": 0.47
+    },
+    {
+        "id": 16,
+        "level": 8,
+        "name": "Харківська обл.",
+        "poly": [
+            [
+                0.71,
+                0.25
+            ],
+            [
+                0.9,
+                0.28
+            ],
+            [
+                0.88,
+                0.47
+            ],
+            [
+                0.72,
+                0.44
+            ]
+        ],
+        "cx": 0.8,
+        "cy": 0.36
+    },
+    {
+        "id": 17,
+        "level": 8,
+        "name": "Полтавська обл.",
+        "poly": [
+            [
+                0.55,
+                0.25
+            ],
+            [
+                0.74,
+                0.26
+            ],
+            [
+                0.72,
+                0.43
+            ],
+            [
+                0.55,
+                0.41
+            ]
+        ],
+        "cx": 0.64,
+        "cy": 0.34
+    },
+    {
+        "id": 18,
+        "level": 9,
+        "name": "Сумська обл.",
+        "poly": [
+            [
+                0.61,
+                0.03
+            ],
+            [
+                0.74,
+                0.11
+            ],
+            [
+                0.73,
+                0.29
+            ],
+            [
+                0.61,
+                0.27
+            ]
+        ],
+        "cx": 0.67,
+        "cy": 0.18
+    },
+    {
+        "id": 19,
+        "level": 9,
+        "name": "Чернігівська обл.",
+        "poly": [
+            [
+                0.47,
+                0.02
+            ],
+            [
+                0.63,
+                0.05
+            ],
+            [
+                0.61,
+                0.28
+            ],
+            [
+                0.49,
+                0.26
+            ]
+        ],
+        "cx": 0.55,
+        "cy": 0.15
+    },
+    {
+        "id": 20,
+        "level": 10,
+        "name": "Вінницька обл.",
+        "poly": [
+            [
+                0.29,
+                0.36
+            ],
+            [
+                0.44,
+                0.37
+            ],
+            [
+                0.44,
+                0.55
+            ],
+            [
+                0.3,
+                0.53
+            ]
+        ],
+        "cx": 0.37,
+        "cy": 0.45
+    },
+    {
+        "id": 21,
+        "level": 10,
+        "name": "Чернівецька обл.",
+        "poly": [
+            [
+                0.16,
+                0.45
+            ],
+            [
+                0.3,
+                0.45
+            ],
+            [
+                0.28,
+                0.55
+            ],
+            [
+                0.18,
+                0.53
+            ]
+        ],
+        "cx": 0.23,
+        "cy": 0.5
+    },
+    {
+        "id": 22,
+        "level": 11,
+        "name": "Львівська обл.",
+        "poly": [
+            [
+                0.04,
+                0.26
+            ],
+            [
+                0.18,
+                0.26
+            ],
+            [
+                0.19,
+                0.46
+            ],
+            [
+                0.06,
+                0.43
+            ]
+        ],
+        "cx": 0.12,
+        "cy": 0.36
+    },
+    {
+        "id": 23,
+        "level": 11,
+        "name": "Закарпатська обл.",
+        "poly": [
+            [
+                0.01,
+                0.4
+            ],
+            [
+                0.14,
+                0.42
+            ],
+            [
+                0.15,
+                0.58
+            ],
+            [
+                0.03,
+                0.54
+            ]
+        ],
+        "cx": 0.08,
+        "cy": 0.49
+    }
 ];
 
-const MAP_STORAGE_KEY = 'getman_ukraine_map_v1';
+const MAP_STORAGE_KEY = 'getman_ukraine_map_v2';
 let mapPuzzleState = loadMapPuzzleState();
 let pendingPuzzlePieceId = null;
 let selectedPuzzlePieceId = null;
@@ -6941,16 +7543,16 @@ function loadMapPuzzleState() {
         const raw = localStorage.getItem(MAP_STORAGE_KEY);
         if (raw) {
             const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed.placed) && parsed.placed.length === 12) {
+            if (Array.isArray(parsed.placed) && parsed.placed.length === 24) {
                 return {
                     placed: parsed.placed.map(Boolean),
-                    inventory: Array.isArray(parsed.inventory) ? parsed.inventory.filter(id => typeof id === 'number' && id >= 0 && id < 12) : [],
+                    inventory: Array.isArray(parsed.inventory) ? parsed.inventory.filter(id => typeof id === 'number' && id >= 0 && id < 24) : [],
                     unlockedBonus: !!parsed.unlockedBonus
                 };
             }
         }
     } catch (e) {}
-    return { placed: Array(12).fill(false), inventory: [], unlockedBonus: false };
+    return { placed: Array(24).fill(false), inventory: [], unlockedBonus: false };
 }
 
 function saveMapPuzzleState() {
@@ -6962,7 +7564,6 @@ function saveMapPuzzleState() {
 function getPlacedPuzzleCount() {
     return mapPuzzleState.placed.filter(Boolean).length;
 }
-
 
 const COMPLETED_LEVELS_KEY = 'getman_completed_levels_v1';
 function loadCompletedLevels() {
@@ -6991,18 +7592,22 @@ function areAll12LevelsCompleted() {
     return true;
 }
 function isBonusEraUnlocked() {
-    return areAll12LevelsCompleted() && getPlacedPuzzleCount() >= 12;
+    return areAll12LevelsCompleted() && getPlacedPuzzleCount() >= 24;
 }
 
 function awardLevelPuzzlePiece(levelIdx) {
     markLevelCompleted(levelIdx);
-    const pieceId = levelIdx % 12;
-    if (!mapPuzzleState.placed[pieceId] && !mapPuzzleState.inventory.includes(pieceId)) {
-        mapPuzzleState.inventory.push(pieceId);
-        saveMapPuzzleState();
+    const pair = [levelIdx * 2, levelIdx * 2 + 1].filter(id => id >= 0 && id < 24);
+    let added = null;
+    for (const pieceId of pair) {
+        if (!mapPuzzleState.placed[pieceId] && !mapPuzzleState.inventory.includes(pieceId)) {
+            mapPuzzleState.inventory.push(pieceId);
+            if (added === null) added = pieceId;
+        }
     }
-    pendingPuzzlePieceId = pieceId;
-    selectedPuzzlePieceId = pieceId;
+    saveMapPuzzleState();
+    pendingPuzzlePieceId = added !== null ? added : (pair[0] ?? null);
+    selectedPuzzlePieceId = mapPuzzleState.inventory.length > 0 ? mapPuzzleState.inventory[0] : pendingPuzzlePieceId;
     updateMapHudBadge();
 }
 
@@ -7011,7 +7616,7 @@ function updateMapHudBadge() {
     if (!el) return;
     const cnt = getPlacedPuzzleCount();
     const inv = mapPuzzleState.inventory.length;
-    el.innerText = `🗺️ ${cnt}/12` + (inv > 0 ? ` (+${inv})` : '');
+    el.innerText = `🗺️ ${cnt}/24` + (inv > 0 ? ` (+${inv})` : '');
 }
 
 function openMapPuzzleModal(focusPieceId = null) {
@@ -7037,7 +7642,7 @@ function showPostPuzzleNavPrompt() {
     const textEl = document.getElementById('end-text');
     const puzBtn = document.getElementById('end-puzzle-btn');
     if (puzBtn) puzBtn.classList.add('hidden');
-    if (titleEl) titleEl.innerText = '🧩 Пазл вставлено на карту України!';
+    if (titleEl) titleEl.innerText = '🧩 Пазли вставлено на карту України!';
     if (textEl) textEl.innerText = 'Оберіть дію: перейти до наступного рівня або повернутися до меню рівнів.';
     if (endModal) endModal.classList.remove('hidden');
 }
@@ -7045,25 +7650,15 @@ function showPostPuzzleNavPrompt() {
 function closeMapPuzzleModal() {
     const modal = document.getElementById('map-puzzle-modal');
     if (modal) modal.classList.add('hidden');
-    renderLevelsGrid();
+    if (typeof renderLevelsGrid === 'function') renderLevelsGrid();
 }
 
-function drawUkraineSilhouettePath(ctx, x, y, w, h) {
+function traceRegionPoly(ctx, poly, mapX, mapY, mapW, mapH) {
     ctx.beginPath();
-    ctx.moveTo(x + w * 0.04, y + h * 0.34);
-    ctx.lineTo(x + w * 0.16, y + h * 0.20);
-    ctx.lineTo(x + w * 0.35, y + h * 0.24);
-    ctx.lineTo(x + w * 0.45, y + h * 0.10);
-    ctx.lineTo(x + w * 0.62, y + h * 0.14);
-    ctx.lineTo(x + w * 0.78, y + h * 0.18);
-    ctx.lineTo(x + w * 0.94, y + h * 0.38);
-    ctx.lineTo(x + w * 0.90, y + h * 0.68);
-    ctx.lineTo(x + w * 0.74, y + h * 0.76);
-    ctx.lineTo(x + w * 0.84, y + h * 0.92);
-    ctx.lineTo(x + w * 0.60, y + h * 0.97);
-    ctx.lineTo(x + w * 0.56, y + h * 0.83);
-    ctx.lineTo(x + w * 0.34, y + h * 0.80);
-    ctx.lineTo(x + w * 0.18, y + h * 0.66);
+    ctx.moveTo(mapX + poly[0][0] * mapW, mapY + poly[0][1] * mapH);
+    for (let i = 1; i < poly.length; i++) {
+        ctx.lineTo(mapX + poly[i][0] * mapW, mapY + poly[i][1] * mapH);
+    }
     ctx.closePath();
 }
 
@@ -7077,100 +7672,58 @@ function renderMapPuzzleUI() {
     const ctx = cvs.getContext('2d');
     const W = cvs.width, H = cvs.height;
     ctx.clearRect(0, 0, W, H);
-
-    // Background frame
     ctx.fillStyle = '#0b192c';
     ctx.fillRect(0, 0, W, H);
 
-    const mapX = 36, mapY = 20, mapW = W - 72, mapH = H - 40;
+    const mapX = 36, mapY = 16, mapW = W - 72, mapH = H - 32;
     mapSlotsRects = [];
 
-    const allPlaced = (getPlacedPuzzleCount() === UKRAINE_MAP_PIECES.length);
-    // Base Ukraine oblasts map: black-and-white until all 12 puzzles are placed, then full color!
+    // 1. Чиста чорно-біла карта-основа
     ctx.save();
-    if (ukraineMapImg && ukraineMapImg.complete && ukraineMapImg.naturalWidth > 0) {
-        ctx.filter = allPlaced ? 'none' : 'grayscale(100%) contrast(1.08) brightness(0.9)';
-        ctx.globalAlpha = allPlaced ? 1.0 : 0.72;
-        ctx.drawImage(ukraineMapImg, mapX, mapY, mapW, mapH);
-        ctx.filter = 'none';
-        ctx.globalAlpha = 1.0;
-    } else {
-        drawUkraineSilhouettePath(ctx, mapX, mapY, mapW, mapH);
-        ctx.fillStyle = 'rgba(250, 204, 21, 0.08)';
-        ctx.fill();
+    if (ukraineMapBwImg && ukraineMapBwImg.complete && ukraineMapBwImg.naturalWidth > 0) {
+        ctx.drawImage(ukraineMapBwImg, mapX, mapY, mapW, mapH);
     }
     ctx.strokeStyle = '#facc15';
     ctx.lineWidth = 2;
     ctx.strokeRect(mapX, mapY, mapW, mapH);
     ctx.restore();
 
-    // Draw 12 thematic oblast puzzle shapes (2-3 oblasts per level)
+    // 2. Кольорові області відкриваються по одній через clip()
     for (const p of UKRAINE_MAP_PIECES) {
-        const sx = mapX + p.nx * mapW;
-        const sy = mapY + p.ny * mapH;
-        const sw = p.nw * mapW;
-        const sh = p.nh * mapH;
-        mapSlotsRects.push({ id: p.id, x: sx, y: sy, w: sw, h: sh, name: p.name });
-
         const isPlaced = !!mapPuzzleState.placed[p.id];
         const isTargetHint = (selectedPuzzlePieceId === p.id && !isPlaced);
+        const cx = mapX + p.cx * mapW;
+        const cy = mapY + p.cy * mapH;
+        mapSlotsRects.push({ id: p.id, x: cx - 26, y: cy - 18, w: 52, h: 36, name: p.name });
 
         ctx.save();
-        ctx.beginPath();
-        if (Array.isArray(p.poly) && p.poly.length >= 3) {
-            ctx.moveTo(mapX + p.poly[0][0] * mapW, mapY + p.poly[0][1] * mapH);
-            for (let pi = 1; pi < p.poly.length; pi++) {
-                const [x0, y0] = [mapX + p.poly[pi - 1][0] * mapW, mapY + p.poly[pi - 1][1] * mapH];
-                const [x1, y1] = [mapX + p.poly[pi][0] * mapW, mapY + p.poly[pi][1] * mapH];
-                const mx = (x0 + x1) * 0.5, my = (y0 + y1) * 0.5;
-                const nx = -(y1 - y0) * 0.14, ny = (x1 - x0) * 0.14;
-                ctx.quadraticCurveTo(mx + nx, my + ny, x1, y1);
-            }
-            ctx.closePath();
-        } else {
-            ctx.rect(sx, sy, sw, sh);
-        }
-
-        if (isPlaced) {
-            if (ukraineMapImg && ukraineMapImg.complete && ukraineMapImg.naturalWidth > 0) {
-                ctx.save();
-                ctx.clip();
-                ctx.drawImage(ukraineMapImg, mapX, mapY, mapW, mapH);
-                ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
-                ctx.fillRect(mapX, mapY, mapW, mapH);
-                ctx.restore();
-            } else {
-                ctx.fillStyle = '#0057b7';
-                ctx.fill();
-            }
-            ctx.strokeStyle = '#fef08a';
-            ctx.lineWidth = 2.5;
+        traceRegionPoly(ctx, p.poly, mapX, mapY, mapW, mapH);
+        if (isPlaced && ukraineMapColorImg && ukraineMapColorImg.complete && ukraineMapColorImg.naturalWidth > 0) {
+            ctx.save();
+            ctx.clip();
+            ctx.drawImage(ukraineMapColorImg, mapX, mapY, mapW, mapH);
+            ctx.restore();
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.75)';
+            ctx.lineWidth = 1.2;
             ctx.stroke();
         } else {
-            ctx.fillStyle = isTargetHint ? 'rgba(250, 204, 21, 0.28)' : 'rgba(15, 23, 42, 0.58)';
+            ctx.fillStyle = isTargetHint ? 'rgba(250, 204, 21, 0.30)' : 'rgba(15, 23, 42, 0.14)';
             ctx.fill();
-            ctx.setLineDash([5, 4]);
-            ctx.strokeStyle = isTargetHint ? '#fde047' : '#e2e8f0';
-            ctx.lineWidth = isTargetHint ? 3 : 1.6;
+            ctx.setLineDash([4, 3]);
+            ctx.strokeStyle = isTargetHint ? '#fde047' : 'rgba(30, 41, 59, 0.45)';
+            ctx.lineWidth = isTargetHint ? 2.4 : 1.0;
             ctx.stroke();
             ctx.setLineDash([]);
         }
-
-        const cx = mapX + (p.nx + p.nw * 0.5) * mapW;
-        const cy = mapY + (p.ny + p.nh * 0.5) * mapH;
-        ctx.fillStyle = isPlaced ? '#0f172a' : '#f8fafc';
-        ctx.font = 'bold 10px Arial';
-        ctx.textAlign = 'center';
-        ctx.fillText(`#${p.id + 1}`, cx, cy + 3);
         ctx.restore();
     }
 
     const placedCnt = getPlacedPuzzleCount();
     if (statusEl) {
-        statusEl.innerText = `Зібрано пазлів: ${placedCnt} / 12. Оберіть пазл внизу та натисніть на його силует на карті.`;
+        statusEl.innerText = `Зібрано областей: ${placedCnt} / 24. Оберіть область внизу та натисніть на її місце на карті.`;
     }
 
-    if (placedCnt === 12 && !mapPuzzleState.unlockedBonus) {
+    if (placedCnt === 24 && !mapPuzzleState.unlockedBonus) {
         mapPuzzleState.unlockedBonus = true;
         saveMapPuzzleState();
         if (typeof playSfx === 'function') playSfx('pickup');
@@ -7179,21 +7732,20 @@ function renderMapPuzzleUI() {
         bonusBanner.classList.toggle('hidden', !mapPuzzleState.unlockedBonus);
     }
 
-    // Tray buttons
     tray.innerHTML = '';
     if (mapPuzzleState.inventory.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'puzzle-empty-note';
-        empty.innerText = placedCnt === 12
-            ? 'Усі 12 пазлів встановлено! Відкрито бонусні рівні 13 і 14.'
-            : 'Немає нерозміщених пазлів. Проходьте рівні до кінця, щоб отримати пазли!';
+        empty.innerText = placedCnt === 24
+            ? 'Усі 24 області зібрано! Відкрито бонусні рівні 13–16.'
+            : 'Немає нерозміщених областей. Проходьте рівні — за кожен дається 2 області!';
         tray.appendChild(empty);
     } else {
         for (const pid of mapPuzzleState.inventory) {
             const p = UKRAINE_MAP_PIECES[pid];
             const btn = document.createElement('button');
             btn.className = 'puzzle-piece-btn' + (selectedPuzzlePieceId === pid ? ' active' : '');
-            btn.innerText = `🧩 Пазл #${pid + 1}: ${p.name}`;
+            btn.innerText = `🧩 ${p.name} (Рівень ${p.level + 1})`;
             btn.onclick = () => {
                 selectedPuzzlePieceId = pid;
                 renderMapPuzzleUI();
@@ -7214,7 +7766,7 @@ function initMapPuzzleCanvasEvents() {
         const mx = ((e.clientX - rect.left) / rect.width) * cvs.width;
         const my = ((e.clientY - rect.top) / rect.height) * cvs.height;
 
-        const hit = mapSlotsRects.find(s => mx >= s.x - 10 && mx <= s.x + s.w + 10 && my >= s.y - 10 && my <= s.y + s.h + 10);
+        const hit = mapSlotsRects.find(s => mx >= s.x - 12 && mx <= s.x + s.w + 12 && my >= s.y - 12 && my <= s.y + s.h + 12);
         if (!hit) return;
 
         if (hit.id === selectedPuzzlePieceId) {
@@ -7230,7 +7782,7 @@ function initMapPuzzleCanvasEvents() {
         } else {
             const statusEl = document.getElementById('map-puzzle-status');
             if (statusEl) {
-                statusEl.innerText = `❌ Це силует "${hit.name}". Шукайте місце для пазла #${selectedPuzzlePieceId + 1}!`;
+                statusEl.innerText = `❌ Це "${hit.name}". Шукайте місце для: ${UKRAINE_MAP_PIECES[selectedPuzzlePieceId].name}!`;
             }
         }
     });
