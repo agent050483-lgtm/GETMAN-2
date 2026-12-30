@@ -2612,7 +2612,7 @@ function update() {
         if (item.collected) continue;
         item.x += item.vx || 0;
         item.vx = (item.vx || 0) * 0.92;
-        if (!player.flyingCar && item.type !== 'vodka' && item.type !== 'diamond') {
+        if (!player.flyingCar) {
             item.vy = (item.vy || 0) + 0.35;
             item.y += item.vy;
             if (item.y + 54 >= groundY) {
@@ -7787,3 +7787,114 @@ function initMapPuzzleCanvasEvents() {
         }
     });
 }
+
+
+// ================= ЗБЕРЕЖЕННЯ / ВИХІД / ПРОДОВЖИТИ АБО СПОЧАТКУ (V17) =================
+const GAME_SESSION_KEY = 'getman_saved_session_v1';
+
+function getSavedGameSession() {
+    try {
+        const raw = localStorage.getItem(GAME_SESSION_KEY);
+        if (!raw) return null;
+        return JSON.parse(raw);
+    } catch (e) {
+        return null;
+    }
+}
+
+function hasSavedGameProgress() {
+    const sess = getSavedGameSession();
+    const mapCnt = (typeof getPlacedPuzzleCount === 'function') ? getPlacedPuzzleCount() : 0;
+    const lvlCnt = (typeof loadCompletedLevels === 'function') ? loadCompletedLevels().length : 0;
+    return !!(sess || mapCnt > 0 || lvlCnt > 0);
+}
+
+function saveGameSessionSnapshot() {
+    const snap = {
+        currentLevelIdx: (typeof currentLevelIdx === 'number') ? currentLevelIdx : 0,
+        hp: (typeof player !== 'undefined' && player) ? player.hp : 5,
+        maxHp: (typeof player !== 'undefined' && player) ? player.maxHp : 5,
+        coins: (typeof player !== 'undefined' && player) ? (player.coins || 0) : 0,
+        knives: (typeof player !== 'undefined' && player) ? (player.knives || 0) : 3,
+        pistolAmmo: (typeof player !== 'undefined' && player) ? (player.pistolAmmo || 0) : 2,
+        savedAt: Date.now()
+    };
+    try {
+        localStorage.setItem(GAME_SESSION_KEY, JSON.stringify(snap));
+        if (typeof saveMapPuzzleState === 'function') saveMapPuzzleState();
+    } catch (e) {}
+}
+
+function saveAndExitGame() {
+    saveGameSessionSnapshot();
+    if (typeof gameRunning !== 'undefined') gameRunning = false;
+    if (typeof isPaused !== 'undefined') isPaused = false;
+    const pauseModal = document.getElementById('pause-modal');
+    if (pauseModal) pauseModal.classList.add('hidden');
+    const hud = document.getElementById('hud');
+    if (hud) hud.classList.add('hidden');
+    const tc = document.getElementById('touch-controls');
+    if (tc) tc.classList.add('hidden');
+    const mainMenu = document.getElementById('main-menu');
+    if (mainMenu) mainMenu.classList.remove('hidden');
+    showStartupSaveModalIfNeeded();
+}
+
+function showStartupSaveModalIfNeeded() {
+    const modal = document.getElementById('startup-save-modal');
+    const info = document.getElementById('startup-save-info');
+    if (!modal) return;
+    if (hasSavedGameProgress()) {
+        const mapCnt = (typeof getPlacedPuzzleCount === 'function') ? getPlacedPuzzleCount() : 0;
+        const lvlCnt = (typeof loadCompletedLevels === 'function') ? loadCompletedLevels().length : 0;
+        if (info) {
+            info.innerText = `Зібрано областей карти: ${mapCnt} / 24 • Пройдено рівнів: ${lvlCnt} / 12. Якщо почати спочатку, пазли карти будуть скинуті.`;
+        }
+        modal.classList.remove('hidden');
+    } else {
+        modal.classList.add('hidden');
+    }
+}
+
+function continueSavedGame() {
+    const modal = document.getElementById('startup-save-modal');
+    if (modal) modal.classList.add('hidden');
+    const sess = getSavedGameSession();
+    if (typeof updateMapHudBadge === 'function') updateMapHudBadge();
+    if (typeof renderLevelsGrid === 'function') renderLevelsGrid();
+    if (sess && typeof sess.currentLevelIdx === 'number' && typeof startLevel === 'function') {
+        startLevel(sess.currentLevelIdx);
+        if (typeof player !== 'undefined' && player) {
+            if (typeof sess.hp === 'number') player.hp = Math.max(1, sess.hp);
+            if (typeof sess.coins === 'number') player.coins = sess.coins;
+            if (typeof sess.knives === 'number') player.knives = sess.knives;
+            if (typeof sess.pistolAmmo === 'number') player.pistolAmmo = sess.pistolAmmo;
+        }
+        if (typeof updateHUD === 'function') updateHUD();
+    }
+}
+
+function startFreshGame() {
+    if (!confirm('Почати гру спочатку? Усі зібрані пазли карти України (24 області) та пройдені рівні будуть скинуті!')) {
+        return;
+    }
+    try {
+        localStorage.removeItem(GAME_SESSION_KEY);
+        if (typeof COMPLETED_LEVELS_KEY !== 'undefined') localStorage.removeItem(COMPLETED_LEVELS_KEY);
+        if (typeof MAP_STORAGE_KEY !== 'undefined') localStorage.removeItem(MAP_STORAGE_KEY);
+    } catch (e) {}
+    if (typeof mapPuzzleState !== 'undefined') {
+        mapPuzzleState = { placed: Array(24).fill(false), inventory: [], unlockedBonus: false };
+    }
+    if (typeof pendingPuzzlePieceId !== 'undefined') pendingPuzzlePieceId = null;
+    if (typeof selectedPuzzlePieceId !== 'undefined') selectedPuzzlePieceId = null;
+    if (typeof updateMapHudBadge === 'function') updateMapHudBadge();
+    if (typeof renderMapPuzzleUI === 'function') renderMapPuzzleUI();
+    if (typeof renderLevelsGrid === 'function') renderLevelsGrid();
+    const modal = document.getElementById('startup-save-modal');
+    if (modal) modal.classList.add('hidden');
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+    setTimeout(() => showStartupSaveModalIfNeeded(), 120);
+});
