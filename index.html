@@ -24,6 +24,19 @@
         </div>
     </div>
 
+    
+    <div id="startup-save-modal" class="overlay hidden">
+        <div class="parchment modal-parchment">
+            <h2>🇺🇦 Гетьман — Повернення до гри</h2>
+            <div class="modal-motto">Знайдено збережений прогрес та пазли карти України!</div>
+            <p id="startup-save-info">Оберіть, як продовжити гру:</p>
+            <div class="modal-actions">
+                <button id="btn-continue-save" onclick="continueSavedGame()">▶ Продовжити</button>
+                <button id="btn-new-game" onclick="startFreshGame()">🔄 Почати спочатку</button>
+            </div>
+        </div>
+    </div>
+
     <div id="main-menu" class="overlay">
         <div class="parchment menu-parchment">
             <div class="vyshyvanka-strip"></div>
@@ -96,6 +109,7 @@
             <p>Гру призупинено. Натисніть «Продовжити», щоб повернутися до бою або польоту.</p>
             <div class="modal-actions">
                 <button onclick="togglePause()">▶ Продовжити</button>
+                <button onclick="saveAndExitGame()">💾 Зберегти і вийти</button>
                 <button onclick="returnToMenu()">☰ Меню рівнів</button>
             </div>
         </div>
@@ -116,6 +130,7 @@
             <button id="btn-pause" class="menu-btn" onclick="togglePause()" title="Пауза">⏸</button>
             <button id="btn-mute" class="menu-btn" onclick="toggleMute()" title="Звук / Музика">🔊</button>
             <button class="menu-btn" onclick="toggleFullscreen()" title="Повний екран">⛶</button>
+            <button class="menu-btn" onclick="saveAndExitGame()" title="Зберегти і вийти">💾</button>
             <button class="menu-btn" onclick="returnToMenu()" title="Меню">☰</button>
         </div>
     </div>
