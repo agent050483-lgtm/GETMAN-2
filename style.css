@@ -1249,51 +1249,123 @@ button:active {
 
 
 
-/* === V27: Референс Gemini_Generated_Image (13)_4.jpeg + кнопки + налаштування === */
+
+
+/* === V28: Чисте пергаментне меню БЕЗ накладеного/подвоєного тексту === */
 #main-menu {
-    background: #efe0be url('ref_menu_bg.jpg') center/100% 100% no-repeat !important;
+    background:
+        radial-gradient(circle at 50% 18%, rgba(255, 248, 220, 0.45), transparent 65%),
+        linear-gradient(180deg, #f6e7c5 0%, #ebd29d 58%, #dfc084 100%) !important;
     color: #2b180b !important;
-    border-radius: 14px !important;
     font-family: Georgia, "Times New Roman", serif !important;
 }
-.era-tab[data-era="0"] {
-    background: url('ref_era_blue.png') center/100% 100% no-repeat !important;
-    color: #fff8dc !important;
-    text-shadow: 0 1px 3px rgba(0,0,0,0.75) !important;
+
+.menu-parchment {
+    background:
+        radial-gradient(circle at 50% 15%, rgba(255, 250, 232, 0.8), transparent 70%),
+        linear-gradient(180deg, #faf0d4 0%, #efd7a4 100%) !important;
+    border: 4px solid #8c5a2b !important;
+    box-shadow:
+        inset 0 0 0 2px #f5d88f,
+        inset 0 0 24px rgba(100, 52, 16, 0.18),
+        0 10px 32px rgba(0, 0, 0, 0.5) !important;
+    border-radius: 14px !important;
 }
-.era-tab[data-era="1"] {
-    background: url('ref_era_bronze.png') center/100% 100% no-repeat !important;
-    color: #fff8dc !important;
-    text-shadow: 0 1px 3px rgba(0,0,0,0.75) !important;
+
+.menu-top-bar {
+    gap: 10px !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
 }
-.era-tab[data-era="2"] {
-    background: url('ref_era_red.png') center/100% 100% no-repeat !important;
-    color: #fff8dc !important;
-    text-shadow: 0 1px 3px rgba(0,0,0,0.75) !important;
+
+.title-with-trident h1 {
+    font-family: Georgia, "Times New Roman", serif !important;
+    color: #7c1c1c !important;
+    text-shadow: 0 1px 0 #fff7dc !important;
+    margin: 0 !important;
+    font-size: clamp(20px, 2.5vw, 30px) !important;
+    line-height: 1.15 !important;
 }
+
+/* Вкладки епох — чистий CSS без тексту з картинки */
+.era-tabs {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 10px !important;
+    justify-content: center !important;
+    padding: 8px 4px 12px !important;
+}
+
 .era-tab {
-    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease !important;
-    opacity: 0.9;
-}
-.era-tab.active {
-    transform: scale(1.1) !important;
-    opacity: 1 !important;
-    box-shadow: 0 6px 16px rgba(120, 53, 15, 0.45), 0 0 0 2px rgba(250, 204, 21, 0.6) !important;
-    z-index: 2 !important;
-}
-#menu-fs-btn,
-.fs-btn-main {
-    background: url('ref_btn_gold.png') center/100% 100% no-repeat !important;
-    color: #fff8dc !important;
-    text-shadow: 0 1px 3px rgba(0,0,0,0.8) !important;
-    border: none !important;
+    background-image: none !important;
     font-family: Georgia, "Times New Roman", serif !important;
     font-weight: 800 !important;
+    font-size: clamp(13px, 1.35vw, 16px) !important;
+    color: #fff8dc !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65) !important;
+    border: 2px solid #d4a64a !important;
+    border-radius: 10px !important;
+    padding: 9px 16px !important;
+    cursor: pointer !important;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, filter 0.2s ease !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 3px 8px rgba(45, 22, 6, 0.28) !important;
+    opacity: 0.92;
 }
+
+.era-tab[data-era="0"] {
+    background: linear-gradient(180deg, #1d5fa7 0%, #123e70 100%) !important;
+}
+.era-tab[data-era="1"] {
+    background: linear-gradient(180deg, #a1622b 0%, #6d3d16 100%) !important;
+}
+.era-tab[data-era="2"] {
+    background: linear-gradient(180deg, #992626 0%, #661414 100%) !important;
+}
+.era-tab[data-era="3"],
+.era-tab-bonus {
+    background: linear-gradient(180deg, #8b5cf6 0%, #4c1d95 100%) !important;
+}
+
+.era-tab.active {
+    transform: translateY(-2px) scale(1.06) !important;
+    opacity: 1 !important;
+    border: 2.5px solid #facc15 !important;
+    box-shadow: 0 6px 16px rgba(90, 42, 10, 0.42), 0 0 0 2px rgba(250, 204, 21, 0.45) !important;
+    filter: brightness(1.08) !important;
+    z-index: 2 !important;
+}
+
+/* Кнопки у шапці — чистий CSS без тексту з картинки */
+.fs-btn {
+    background-image: none !important;
+    background: linear-gradient(180deg, #8f2d2d 0%, #631919 100%) !important;
+    color: #fff8dc !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6) !important;
+    border: 2px solid #d4a64a !important;
+    border-radius: 10px !important;
+    padding: 8px 14px !important;
+    font-family: Georgia, "Times New Roman", serif !important;
+    font-weight: 800 !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 3px 8px rgba(45, 22, 6, 0.25) !important;
+}
+
+#menu-settings-btn {
+    background: linear-gradient(180deg, #7c5832 0%, #52371d 100%) !important;
+}
+
+#menu-fs-btn,
+.fs-btn-main {
+    background: linear-gradient(180deg, #d99b26 0%, #a66a0e 100%) !important;
+    color: #1f1206 !important;
+    text-shadow: 0 1px 0 rgba(255, 248, 220, 0.6) !important;
+    border: 2px solid #fef08a !important;
+}
+
 #menu-fs-btn.fs-pulse,
 .fs-btn-main.fs-pulse {
     animation: fsAttentionPulse 1.05s infinite ease-in-out !important;
 }
+
 @keyframes fsAttentionPulse {
     0%, 100% {
         transform: scale(1);
@@ -1301,16 +1373,35 @@ button:active {
         filter: brightness(1);
     }
     50% {
-        transform: scale(1.07);
+        transform: scale(1.06);
         box-shadow: 0 0 20px rgba(250, 204, 21, 0.95);
-        filter: brightness(1.18);
+        filter: brightness(1.14);
     }
 }
-body.low-perf-mode video,
-body.low-perf-mode .particles,
-body.low-perf-mode canvas.fx-layer {
-    filter: none !important;
+
+/* Картки рівнів — акуратні, без перекриття */
+.levels-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(260px, 1fr)) !important;
+    gap: 12px !important;
 }
+.level-card {
+    background: linear-gradient(180deg, #fcf4de 0%, #eed7a6 100%) !important;
+    border: 2.5px solid #8c5a2b !important;
+    border-radius: 10px !important;
+    padding: 8px 10px !important;
+    box-shadow: inset 0 0 0 1.5px #e6c27a, 0 3px 8px rgba(55, 28, 6, 0.18) !important;
+}
+
+@media (max-width: 720px) {
+    .levels-grid {
+        grid-template-columns: 1fr !important;
+    }
+    .era-tab.active {
+        transform: scale(1.03) !important;
+    }
+}
+
 .hidden {
     display: none !important;
 }

@@ -8427,3 +8427,80 @@ function closeGameSettingsModal() {
 
 document.addEventListener('DOMContentLoaded', loadGameSettings);
 window.addEventListener('load', loadGameSettings);
+
+
+// === V28: Режим БОГА (безкінечні життя, всі рівні + бонусні, безліміт монет, нескінченні удари в міні-грі) ===
+window.isGodMode = function() {
+    return !!(window.getmanSettings && window.getmanSettings.godMode);
+};
+
+// Перехоплюємо налаштування, щоб додати godMode
+(function() {
+    const origLoad = window.loadGameSettings;
+    window.loadGameSettings = function() {
+        try {
+            const raw = localStorage.getItem('getman_settings_v26');
+            if (raw) {
+                window.getmanSettings = Object.assign({
+                    enemyCount: 'normal',
+                    mapSize: 'normal',
+                    difficulty: 'normal',
+                    perfMode: 'auto',
+                    godMode: false
+                }, JSON.parse(raw));
+            }
+        } catch (e) {}
+        if (typeof origLoad === 'function') {
+            const gEl = document.getElementById('cfg-god-mode');
+            if (gEl) gEl.checked = !!window.getmanSettings.godMode;
+        }
+        const gEl = document.getElementById('cfg-god-mode');
+        if (gEl && window.getmanSettings) gEl.checked = !!window.getmanSettings.godMode;
+        if (typeof renderLevelsGrid === 'function') renderLevelsGrid();
+    };
+
+    const origSave = window.saveGameSettingsFromUI;
+    window.saveGameSettingsFromUI = function() {
+        if (typeof origSave === 'function') origSave();
+        const gEl = document.getElementById('cfg-god-mode');
+        if (!window.getmanSettings) window.getmanSettings = {};
+        window.getmanSettings.godMode = !!(gEl && gEl.checked);
+        try { localStorage.setItem('getman_settings_v26', JSON.stringify(window.getmanSettings)); } catch (e) {}
+        if (window.isGodMode() && typeof player !== 'undefined' && player) {
+            player.hp = player.maxHp || 100;
+        }
+        if (typeof renderLevelsGrid === 'function') renderLevelsGrid();
+        if (typeof updateWhackHud === 'function') updateWhackHud();
+    };
+
+    // Розблокування всіх рівнів і бонусної епохи (13-16)
+    const origIsBonus = window.isBonusEraUnlocked;
+    window.isBonusEraUnlocked = function() {
+        if (window.isGodMode()) return true;
+        return (typeof origIsBonus === 'function') ? origIsBonus() : false;
+    };
+
+    // Безліміт монет у режимі БОГА
+    const origGetCoins = window.getPlayerCoins;
+    window.getPlayerCoins = function() {
+        if (window.isGodMode()) return 999999;
+        return (typeof origGetCoins === 'function') ? origGetCoins() : 0;
+    };
+    const origSetCoins = window.setPlayerCoins;
+    window.setPlayerCoins = function(val) {
+        if (window.isGodMode()) {
+            if (typeof updateWhackHud === 'function') updateWhackHud();
+            return;
+        }
+        if (typeof origSetCoins === 'function') origSetCoins(val);
+    };
+
+    // Безсмертя (безкінечні життя) у режимі БОГА
+    setInterval(function() {
+        if (window.isGodMode() && typeof player !== 'undefined' && player) {
+            if (player.hp < (player.maxHp || 100)) {
+                player.hp = player.maxHp || 100;
+            }
+        }
+    }, 100);
+})();
