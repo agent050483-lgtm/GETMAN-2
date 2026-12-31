@@ -1010,3 +1010,46 @@ button:active {
 #whackBossCanvas { width: 100%; max-width: 560px; height: auto; border-radius: 10px; border: 2px solid #facc15; background: #16213e; cursor: pointer; display: block; margin: 0 auto 10px; }
 .whack-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
 .whack-actions button { padding: 7px 6px; font-size: 13px; border-radius: 8px; cursor: pointer; }
+
+
+/* Мобільна адаптація модалок і міні-ігор (захист від обрізання нижніх кнопок) */
+.overlay {
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px !important;
+    box-sizing: border-box;
+}
+.modal-parchment, .parchment {
+    max-height: 92dvh !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    box-sizing: border-box;
+}
+.whack-boss-box {
+    max-width: 620px;
+    padding: 12px 14px !important;
+}
+#whackBossCanvas {
+    max-height: 36dvh !important;
+    object-fit: contain;
+}
+@media (max-width: 640px) {
+    .whack-actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 5px !important;
+    }
+    .whack-actions button {
+        padding: 6px 5px !important;
+        font-size: 12px !important;
+    }
+    #whackBossCanvas {
+        max-height: 28dvh !important;
+    }
+    .modal-actions {
+        position: sticky;
+        bottom: 0;
+        background: inherit;
+        padding-top: 6px;
+        z-index: 2;
+    }
+}

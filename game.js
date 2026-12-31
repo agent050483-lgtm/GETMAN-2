@@ -7930,19 +7930,19 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 
-// ================= МІНІ-ГРА «ВДАР БОСА» (ЗА МОНЕТИ) =================
+// ================= МІНІ-ГРА «ВДАР ВОРОГА» (ЗА МОНЕТИ) =================
 const WHACK_BOSSES = [
-    { id: 0, name: 'Бос #1', imgSrc: 'boss_whack_1.png', accent: '#ef4444' },
-    { id: 1, name: 'Бос #2', imgSrc: 'boss_whack_2.png', accent: '#f97316' }
+    { id: 0, name: 'Ворог #1', imgSrc: 'boss_whack_1.png', accent: '#ef4444' },
+    { id: 1, name: 'Ворог #2', imgSrc: 'boss_whack_2.png', accent: '#f97316' }
 ];
 
 const WHACK_ACTIONS = {
-    slap:     { label: 'Ляпас',           emoji: '✋', shake: 12, color: '#fde047', freq: 520 },
-    knuckle:  { label: "Реп'ян рукою",    emoji: '👊', shake: 16, color: '#fb923c', freq: 240 },
-    nape:     { label: 'Підзатильник',    emoji: '🤜', shake: 18, color: '#f43f5e', freq: 190 },
-    bottle:   { label: 'Пляшка об голову',emoji: '🍾', shake: 26, color: '#38bdf8', freq: 880 },
-    shoe:     { label: 'Чобіт / Стусан',  emoji: '👞', shake: 22, color: '#a855f7', freq: 160 },
-    mace:     { label: 'Булава гетьмана', emoji: '🔱', shake: 32, color: '#facc15', freq: 110 }
+    slap:     { label: 'Ляпас',            emoji: '✋', shake: 13, color: '#fde047', baseFreq: 480, noise: 0.35 },
+    knuckle:  { label: "Реп'ян рукою",     emoji: '👊', shake: 18, color: '#fb923c', baseFreq: 210, noise: 0.55 },
+    nape:     { label: 'Підзатильник',     emoji: '🤜', shake: 21, color: '#f43f5e', baseFreq: 175, noise: 0.65 },
+    shoe:     { label: 'Чобіт / Стусан',   emoji: '👞', shake: 24, color: '#a855f7', baseFreq: 145, noise: 0.70 },
+    bottle:   { label: 'Пляшка об голову', emoji: '🍾', shake: 30, color: '#38bdf8', baseFreq: 920, noise: 0.85 },
+    mace:     { label: 'Булава гетьмана',  emoji: '🔱', shake: 36, color: '#facc15', baseFreq: 110, noise: 0.95 }
 };
 
 const whackBossImgs = WHACK_BOSSES.map(b => {
@@ -7957,6 +7957,8 @@ let whackState = {
     bossIdx: 0,
     combo: 0,
     hits: 0,
+    bruiseLevel: 0,     // 0..1 синяк під оком
+    earSwollen: 0,      // 0..1 пом'яте здорове вухо (з 2-го удару)
     shake: 0,
     flash: 0,
     recoilX: 0,
@@ -7994,30 +7996,80 @@ function setPlayerCoins(val) {
     if (typeof updateHUD === 'function') updateHUD();
 }
 
-function playWhackSfx(kind) {
+function playRealisticHitAndPainSfx(kind, hitsCount) {
     const act = WHACK_ACTIONS[kind] || WHACK_ACTIONS.slap;
     try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
         const ctx = new AudioCtx();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = kind === 'bottle' ? 'triangle' : 'sawtooth';
         const now = ctx.currentTime;
-        osc.frequency.setValueAtTime(act.freq, now);
-        osc.frequency.exponentialRampToValueAtTime(65, now + 0.16);
-        gain.gain.setValueAtTime(0.22, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
+
+        // 1. Реалістичний удар (шумовий імпульс + низький панч)
+        const bufSize = Math.floor(ctx.sampleRate * 0.14);
+        const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+        const data = noiseBuf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.035));
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = noiseBuf;
+        const filter = ctx.createBiquadFilter();
+        filter.type = kind === 'bottle' ? 'bandpass' : 'lowpass';
+        filter.frequency.setValueAtTime(kind === 'bottle' ? 2400 : 950, now);
+        const nGain = ctx.createGain();
+        nGain.gain.setValueAtTime(0.55 * act.noise, now);
+        nGain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+        noise.connect(filter);
+        filter.connect(nGain);
+        nGain.connect(ctx.destination);
+        noise.start(now);
+
+        const osc = ctx.createOscillator();
+        const oGain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(act.baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.13);
+        oGain.gain.setValueAtTime(0.45, now);
+        oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        osc.connect(oGain);
+        oGain.connect(ctx.destination);
         osc.start(now);
-        osc.stop(now + 0.19);
+        osc.stop(now + 0.15);
+
+        // 2. Комічний крик «Ой, як мені боляче!» (синтезований голос + Web Speech)
+        const cryOsc = ctx.createOscillator();
+        const cryGain = ctx.createGain();
+        cryOsc.type = 'sawtooth';
+        const pitchBase = 340 + ((hitsCount * 37) % 140);
+        cryOsc.frequency.setValueAtTime(pitchBase, now + 0.06);
+        cryOsc.frequency.linearRampToValueAtTime(pitchBase * 1.28, now + 0.16);
+        cryOsc.frequency.exponentialRampToValueAtTime(pitchBase * 0.68, now + 0.45);
+        cryGain.gain.setValueAtTime(0.001, now + 0.05);
+        cryGain.gain.linearRampToValueAtTime(0.14, now + 0.10);
+        cryGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        cryOsc.connect(cryGain);
+        cryGain.connect(ctx.destination);
+        cryOsc.start(now + 0.06);
+        cryOsc.stop(now + 0.50);
+
+        if (typeof window.speechSynthesis !== 'undefined') {
+            window.speechSynthesis.cancel();
+            const phrases = ['Ой, як мені боляче!', 'Ай-яй, боляче!', 'Ой, вухо! Боляче!'];
+            const utter = new SpeechSynthesisUtterance(phrases[hitsCount % phrases.length]);
+            utter.lang = 'uk-UA';
+            utter.pitch = 1.45;
+            utter.rate = 1.2;
+            utter.volume = 0.9;
+            window.speechSynthesis.speak(utter);
+        }
     } catch (e) {}
 }
 
-function selectWhackBoss(idx) {
+function selectWhackEnemy(idx) {
     whackState.bossIdx = (idx === 1) ? 1 : 0;
     whackState.combo = 0;
+    whackState.bruiseLevel = 0;
+    whackState.earSwollen = 0;
     const b0 = document.getElementById('whack-boss-0');
     const b1 = document.getElementById('whack-boss-1');
     if (b0) b0.classList.toggle('active', whackState.bossIdx === 0);
@@ -8025,7 +8077,7 @@ function selectWhackBoss(idx) {
     renderWhackBossCanvas();
 }
 
-function openWhackBossModal() {
+function openWhackEnemyModal() {
     const endModal = document.getElementById('end-modal');
     if (endModal) endModal.classList.add('hidden');
     const modal = document.getElementById('whack-boss-modal');
@@ -8040,7 +8092,7 @@ function openWhackBossModal() {
     }
 }
 
-function closeWhackBossModal() {
+function closeWhackEnemyModal() {
     const modal = document.getElementById('whack-boss-modal');
     if (modal) modal.classList.add('hidden');
     if (whackState.animId) {
@@ -8069,13 +8121,17 @@ function buyAndExecuteWhack(kind, cost) {
     const act = WHACK_ACTIONS[kind] || WHACK_ACTIONS.slap;
     whackState.combo += 1;
     whackState.hits += 1;
+    whackState.bruiseLevel = Math.min(1, whackState.bruiseLevel + 0.35);
+    if (whackState.hits >= 2) {
+        whackState.earSwollen = Math.min(1, whackState.earSwollen + 0.55);
+    }
     whackState.shake = act.shake;
     whackState.flash = 1.0;
-    whackState.recoilX = 28;
-    whackState.recoilRot = 0.24;
+    whackState.recoilX = 32;
+    whackState.recoilRot = 0.28;
     whackState.lastAction = act;
-    playWhackSfx(kind);
-    if (st) st.innerText = `${act.emoji} ${act.label}! Комбо x${whackState.combo} (-${cost} 🪙)`;
+    playRealisticHitAndPainSfx(kind, whackState.hits);
+    if (st) st.innerText = `${act.emoji} ${act.label}! Комбо x${whackState.combo} — «Ой, як мені боляче!» (-${cost} 🪙)`;
     updateWhackHud();
 }
 
@@ -8100,11 +8156,14 @@ function renderWhackBossCanvas() {
     const img = whackBossImgs[whackState.bossIdx];
 
     ctx.save();
-    ctx.translate(W * 0.5 + whackState.recoilX, H * 0.54);
+    ctx.translate(W * 0.5 + whackState.recoilX, H * 0.56);
     ctx.rotate(whackState.recoilRot);
+    const targetH = 205;
+    const targetW = (img && img.complete && img.naturalWidth > 0)
+        ? (img.naturalWidth / img.naturalHeight) * targetH
+        : 150;
+
     if (img && img.complete && img.naturalWidth > 0) {
-        const targetH = 210;
-        const targetW = (img.naturalWidth / img.naturalHeight) * targetH;
         ctx.drawImage(img, -targetW * 0.5, -targetH * 0.5, targetW, targetH);
     } else {
         ctx.fillStyle = boss.accent;
@@ -8112,17 +8171,54 @@ function renderWhackBossCanvas() {
         ctx.arc(0, 0, 72, 0, Math.PI * 2);
         ctx.fill();
     }
+
+    // Синяк під оком після ударів
+    if (whackState.bruiseLevel > 0.05) {
+        ctx.save();
+        const grad = ctx.createRadialGradient(-targetW * 0.14, -targetH * 0.14, 2, -targetW * 0.14, -targetH * 0.14, 28);
+        grad.addColorStop(0, `rgba(76, 29, 149, ${0.85 * whackState.bruiseLevel})`);
+        grad.addColorStop(0.6, `rgba(126, 34, 206, ${0.55 * whackState.bruiseLevel})`);
+        grad.addColorStop(1, 'rgba(76, 29, 149, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(-targetW * 0.14, -targetH * 0.13, 28, 19, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // З 2-го удару — пом'яте здорове вухо
+    if (whackState.earSwollen > 0.05) {
+        ctx.save();
+        const earX = targetW * 0.44;
+        const earY = -targetH * 0.08;
+        const rX = 24 + 14 * whackState.earSwollen;
+        const rY = 36 + 18 * whackState.earSwollen;
+        ctx.fillStyle = `rgba(239, 68, 68, ${0.88 * whackState.earSwollen})`;
+        ctx.strokeStyle = '#7f1d1d';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(earX, earY, rX, rY, 0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Внутрішні складки «пом'ятості»
+        ctx.strokeStyle = '#fca5a5';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(earX, earY, rX * 0.45, 0.4, Math.PI * 1.4);
+        ctx.stroke();
+        ctx.restore();
+    }
     ctx.restore();
 
     if (whackState.flash > 0.05 && whackState.lastAction) {
         ctx.save();
-        ctx.globalAlpha = Math.min(0.9, whackState.flash);
-        ctx.font = 'bold 54px Arial';
+        ctx.globalAlpha = Math.min(0.95, whackState.flash);
+        ctx.font = 'bold 52px Arial';
         ctx.textAlign = 'center';
-        ctx.fillText(whackState.lastAction.emoji, W * 0.62, H * 0.42);
-        ctx.font = 'bold 24px Oswald, Arial';
+        ctx.fillText(whackState.lastAction.emoji, W * 0.64, H * 0.40);
+        ctx.font = 'bold 22px Oswald, Arial';
         ctx.fillStyle = whackState.lastAction.color;
-        ctx.fillText(`${whackState.lastAction.label.toUpperCase()}!`, W * 0.5, 42);
+        ctx.fillText(`${whackState.lastAction.label.toUpperCase()}!`, W * 0.5, 36);
         ctx.restore();
     }
 
