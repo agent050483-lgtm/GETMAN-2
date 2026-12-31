@@ -216,32 +216,38 @@
 
     
     <div id="whack-boss-modal" class="overlay hidden">
-        <div class="parchment modal-parchment whack-boss-box">
-            <button type="button" class="map-close-x" onclick="closeWhackEnemyModal()" aria-label="Закрити">✕</button>
-            <h2>🥊 Вдар ворога (за монети)</h2>
-            <div class="whack-topbar">
+    <div class="modal-parchment whack-enemy-layout">
+        <div class="whack-top-bar">
+            <h2>🥊 Вдар ворога</h2>
+            <div class="whack-stats">
                 <span>🪙 Монети: <b id="whack-coins">0</b></span>
                 <span>🔥 Комбо: <b id="whack-combo">0</b></span>
                 <span>💥 Ударів: <b id="whack-hits">0</b></span>
             </div>
-            <div class="whack-boss-select">
-                <button type="button" id="whack-boss-0" class="whack-boss-btn active" onclick="selectWhackEnemy(0)">Бос #1</button>
-                <button type="button" id="whack-boss-1" class="whack-boss-btn" onclick="selectWhackEnemy(1)">Бос #2</button>
-            </div>
-            <canvas id="whackBossCanvas" width="560" height="290"></canvas>
-            <div id="whack-actions" class="whack-actions">
-                <button type="button" onclick="buyAndExecuteWhack('slap', 20)">✋ Ляпас (20 🪙)</button>
-                <button type="button" onclick="buyAndExecuteWhack('knuckle', 35)">👊 Реп'ян рукою (35 🪙)</button>
-                <button type="button" onclick="buyAndExecuteWhack('nape', 50)">🤜 Підзатильник (50 🪙)</button>
-                <button type="button" onclick="buyAndExecuteWhack('bottle', 75)">🍾 Пляшка об голову (75 🪙)</button>
-                <button type="button" onclick="buyAndExecuteWhack('shoe', 60)">👞 Чобіт / Стусан (60 🪙)</button>
-                <button type="button" onclick="buyAndExecuteWhack('mace', 100)">🔱 Булава гетьмана (100 🪙)</button>
-            </div>
-            <p id="whack-status">Оберіть боса та дію за монети. Кожен удар дає комбо та тряску екрана!</p>
-            <div class="modal-actions">
-                <button type="button" onclick="closeWhackEnemyModal()">Закрити</button>
-            </div>
+            <button class="btn-close-x" onclick="closeWhackEnemyModal()">✕</button>
         </div>
+
+        <div class="whack-grid-3">
+            <div class="whack-col whack-col-left" id="whack-moves-left"></div>
+
+            <div class="whack-center">
+                <div class="whack-boss-switch">
+                    <button id="whack-boss-0" class="whack-boss-btn active" onclick="selectWhackEnemy(0)">Бос #1</button>
+                    <button id="whack-boss-1" class="whack-boss-btn" onclick="selectWhackEnemy(1)">Бос #2</button>
+                </div>
+                <canvas id="whackBossCanvas" width="520" height="440"></canvas>
+                <div id="whack-status" class="whack-status">Обери удар зліва (1–5) або справа (6–10)</div>
+            </div>
+
+            <div class="whack-col whack-col-right" id="whack-moves-right"></div>
+        </div>
+
+        <div class="modal-actions whack-footer-actions">
+            <button class="btn-secondary" onclick="resetWhackDamage()">🔄 Очистити синці</button>
+            <button class="btn-primary" onclick="closeWhackEnemyModal()">Закрити</button>
+        </div>
+    </div>
+</div>
     </div>
 
     <div id="map-puzzle-modal" class="overlay hidden">
