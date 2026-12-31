@@ -8361,3 +8361,69 @@ window.addEventListener('load', updateFullscreenBtnPulse);
     document.addEventListener('webkitfullscreenchange', window.updateFullscreenBtnPulse);
     window.addEventListener('load', window.updateFullscreenBtnPulse);
 })();
+
+
+// === V26: Налаштування гри (вороги, карта, складність, слабкі пристрої/інтернет) ===
+const DEFAULT_GAME_SETTINGS = {
+    enemyCount: 'normal',
+    mapSize: 'normal',
+    difficulty: 'normal',
+    perfMode: 'auto'
+};
+window.getmanSettings = Object.assign({}, DEFAULT_GAME_SETTINGS);
+
+function loadGameSettings() {
+    try {
+        const raw = localStorage.getItem('getman_settings_v26');
+        if (raw) {
+            window.getmanSettings = Object.assign({}, DEFAULT_GAME_SETTINGS, JSON.parse(raw));
+        }
+    } catch (e) {}
+    applyGameSettingsToDOM();
+}
+
+function applyGameSettingsToDOM() {
+    const s = window.getmanSettings || DEFAULT_GAME_SETTINGS;
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    setVal('cfg-enemy-count', s.enemyCount);
+    setVal('cfg-map-size', s.mapSize);
+    setVal('cfg-difficulty', s.difficulty);
+    setVal('cfg-perf-mode', s.perfMode);
+
+    const lowPerf = (s.perfMode === 'low') ||
+        (s.perfMode === 'auto' && navigator.connection && (navigator.connection.saveData || /2g|slow-2g/.test(navigator.connection.effectiveType || '')));
+    document.body.classList.toggle('low-perf-mode', !!lowPerf);
+}
+
+function saveGameSettingsFromUI() {
+    const getVal = (id, fb) => { const el = document.getElementById(id); return el ? el.value : fb; };
+    window.getmanSettings = {
+        enemyCount: getVal('cfg-enemy-count', 'normal'),
+        mapSize: getVal('cfg-map-size', 'normal'),
+        difficulty: getVal('cfg-difficulty', 'normal'),
+        perfMode: getVal('cfg-perf-mode', 'auto')
+    };
+    try { localStorage.setItem('getman_settings_v26', JSON.stringify(window.getmanSettings)); } catch (e) {}
+    applyGameSettingsToDOM();
+}
+
+function resetGameSettings() {
+    window.getmanSettings = Object.assign({}, DEFAULT_GAME_SETTINGS);
+    try { localStorage.removeItem('getman_settings_v26'); } catch (e) {}
+    applyGameSettingsToDOM();
+}
+
+function openGameSettingsModal() {
+    loadGameSettings();
+    const m = document.getElementById('game-settings-modal');
+    if (m) m.classList.remove('hidden');
+}
+
+function closeGameSettingsModal() {
+    saveGameSettingsFromUI();
+    const m = document.getElementById('game-settings-modal');
+    if (m) m.classList.add('hidden');
+}
+
+document.addEventListener('DOMContentLoaded', loadGameSettings);
+window.addEventListener('load', loadGameSettings);

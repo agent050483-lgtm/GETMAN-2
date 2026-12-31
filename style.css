@@ -1245,102 +1245,50 @@ button:active {
 
 
 
-/* === V25: Меню 100% як на референсі (герб, шрифти, фон, рамки) + анімація епох та мигання кнопки === */
+
+
+
+
+/* === V27: Референс Gemini_Generated_Image (13)_4.jpeg + кнопки + налаштування === */
 #main-menu {
-    background: #efe0be url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="%23efe0be"/><path d="M0 0h120v120H0z" fill="none" stroke="%23b88644" stroke-width="2" opacity="0.22"/></svg>') repeat !important;
+    background: #efe0be url('ref_menu_bg.jpg') center/100% 100% no-repeat !important;
     color: #2b180b !important;
-    border: 10px solid #8c5a2b !important;
-    outline: 3px solid #e6c27a !important;
-    outline-offset: -13px !important;
-    box-shadow: inset 0 0 36px rgba(92, 48, 16, 0.35), 0 12px 32px rgba(0,0,0,0.6) !important;
     border-radius: 14px !important;
-    padding: 14px 18px 18px !important;
     font-family: Georgia, "Times New Roman", serif !important;
 }
-
-.menu-header {
-    background: linear-gradient(180deg, #fbf1d6 0%, #edd7a6 100%) !important;
-    border: 3px solid #9a6530 !important;
-    border-radius: 12px !important;
-    padding: 8px 14px !important;
-    box-shadow: inset 0 0 0 2px #f5dc9e, 0 4px 10px rgba(60,30,5,0.2) !important;
+.era-tab[data-era="0"] {
+    background: url('ref_era_blue.png') center/100% 100% no-repeat !important;
+    color: #fff8dc !important;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.75) !important;
 }
-
-.menu-header h1,
-.menu-title,
-.game-title {
-    font-family: Georgia, "Times New Roman", serif !important;
-    color: #6b1d1d !important;
-    letter-spacing: 0.6px !important;
-    text-shadow: 0 1px 0 #fff7dc !important;
+.era-tab[data-era="1"] {
+    background: url('ref_era_bronze.png') center/100% 100% no-repeat !important;
+    color: #fff8dc !important;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.75) !important;
 }
-
-.menu-header h1::before,
-.menu-title::before {
-    content: "";
-    display: inline-block;
-    width: 34px;
-    height: 40px;
-    margin-right: 10px;
-    vertical-align: middle;
-    background: url('menu_emblem_trident.png') center/contain no-repeat;
-}
-
-/* Вкладки епох як на референсі + анімоване збільшення активної */
-.era-tabs {
-    gap: 10px !important;
-    padding: 8px 4px 12px !important;
-    align-items: center !important;
+.era-tab[data-era="2"] {
+    background: url('ref_era_red.png') center/100% 100% no-repeat !important;
+    color: #fff8dc !important;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.75) !important;
 }
 .era-tab {
-    font-family: Georgia, "Times New Roman", serif !important;
-    border-radius: 10px !important;
-    border: 2px solid #8c5a2b !important;
     transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease !important;
-    opacity: 0.88;
+    opacity: 0.9;
 }
 .era-tab.active {
     transform: scale(1.1) !important;
     opacity: 1 !important;
-    border: 3px solid #facc15 !important;
-    box-shadow: 0 6px 16px rgba(120, 53, 15, 0.4), 0 0 0 2px rgba(250, 204, 21, 0.5) !important;
+    box-shadow: 0 6px 16px rgba(120, 53, 15, 0.45), 0 0 0 2px rgba(250, 204, 21, 0.6) !important;
     z-index: 2 !important;
 }
-
-/* Повертаємо компактні рамки й розміри іконок рівнів як на референсі */
-.levels-grid {
-    display: grid !important;
-    grid-template-columns: repeat(2, minmax(280px, 1fr)) !important;
-    gap: 14px !important;
-}
-.level-card {
-    background: linear-gradient(180deg, #faf0d4 0%, #ebd4a1 100%) !important;
-    border: 3px solid #96622e !important;
-    border-radius: 10px !important;
-    padding: 8px 10px !important;
-    box-shadow: inset 0 0 0 2px #e5c37b, 0 3px 8px rgba(55, 28, 6, 0.2) !important;
-}
-.level-thumb,
-.level-card canvas,
-.level-card img {
-    width: 170px !important;
-    height: 96px !important;
-    min-height: 96px !important;
-    max-height: 96px !important;
-    object-fit: cover !important;
-    border-radius: 6px !important;
-    border: 2px solid #8c5a2b !important;
-}
-
-/* Кнопка «На весь екран»: мигає, коли не у повноекранному режимі */
 #menu-fs-btn,
 .fs-btn-main {
+    background: url('ref_btn_gold.png') center/100% 100% no-repeat !important;
+    color: #fff8dc !important;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.8) !important;
+    border: none !important;
     font-family: Georgia, "Times New Roman", serif !important;
     font-weight: 800 !important;
-    border: 2px solid #fef08a !important;
-    background: linear-gradient(135deg, #b45309, #eab308) !important;
-    color: #1f1206 !important;
-    border-radius: 10px !important;
 }
 #menu-fs-btn.fs-pulse,
 .fs-btn-main.fs-pulse {
@@ -1358,18 +1306,10 @@ button:active {
         filter: brightness(1.18);
     }
 }
-@media (max-width: 720px) {
-    .levels-grid {
-        grid-template-columns: 1fr !important;
-    }
-    .level-thumb,
-    .level-card canvas,
-    .level-card img {
-        width: 136px !important;
-        height: 80px !important;
-        min-height: 80px !important;
-        max-height: 80px !important;
-    }
+body.low-perf-mode video,
+body.low-perf-mode .particles,
+body.low-perf-mode canvas.fx-layer {
+    filter: none !important;
 }
 .hidden {
     display: none !important;
