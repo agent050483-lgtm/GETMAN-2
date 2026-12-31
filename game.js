@@ -8332,3 +8332,32 @@ document.addEventListener('fullscreenchange', updateFullscreenBtnPulse);
 document.addEventListener('webkitfullscreenchange', updateFullscreenBtnPulse);
 document.addEventListener('DOMContentLoaded', updateFullscreenBtnPulse);
 window.addEventListener('load', updateFullscreenBtnPulse);
+
+
+// === V24: Підсвітка кнопки повного екрана та анімація активної епохи ===
+(function() {
+    const origSelectEra = window.selectEraTab;
+    if (typeof origSelectEra === 'function') {
+        window.selectEraTab = function(eraIdx) {
+            const res = origSelectEra.apply(this, arguments);
+            document.querySelectorAll('.era-tab').forEach(btn => {
+                const isAct = String(btn.dataset.era) === String(eraIdx);
+                btn.classList.toggle('active', isAct);
+                btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+            });
+            return res;
+        };
+    }
+    const origUpdateFs = window.updateFullscreenBtnPulse;
+    window.updateFullscreenBtnPulse = function() {
+        if (typeof origUpdateFs === 'function') origUpdateFs();
+        const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+        document.querySelectorAll('#menu-fs-btn, .fs-btn-main').forEach(btn => {
+            btn.classList.toggle('fs-pulse', !isFs);
+            btn.innerText = isFs ? '⛶ Згорнути екран' : '⛶ На весь екран';
+        });
+    };
+    document.addEventListener('fullscreenchange', window.updateFullscreenBtnPulse);
+    document.addEventListener('webkitfullscreenchange', window.updateFullscreenBtnPulse);
+    window.addEventListener('load', window.updateFullscreenBtnPulse);
+})();

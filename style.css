@@ -1241,3 +1241,134 @@ button:active {
 .hidden {
     display: none !important;
 }
+
+
+/* === V24: Пергаментне меню як на референсі + великі картинки рівнів + анімація епох === */
+#main-menu {
+    background:
+        radial-gradient(circle at 50% 20%, rgba(254, 240, 138, 0.22), transparent 60%),
+        linear-gradient(180deg, #f5e6c4 0%, #ead3a3 55%, #d9bc82 100%) !important;
+    color: #2b180b !important;
+    border: 6px solid #8c5a2b !important;
+    box-shadow:
+        inset 0 0 0 3px #f3d28d,
+        inset 0 0 28px rgba(74, 38, 12, 0.35),
+        0 14px 40px rgba(0, 0, 0, 0.65) !important;
+    border-radius: 18px !important;
+    padding: 14px 18px 18px !important;
+    overflow-y: auto !important;
+}
+
+.menu-header {
+    background: rgba(255, 248, 228, 0.78) !important;
+    border: 2px solid #a8743a !important;
+    border-radius: 14px !important;
+    padding: 10px 14px !important;
+    box-shadow: 0 4px 12px rgba(66, 35, 10, 0.16) !important;
+}
+
+.menu-header h1,
+.menu-title,
+.game-title {
+    color: #5c1818 !important;
+    text-shadow: 0 1px 0 #fff4d2, 0 2px 6px rgba(92, 24, 24, 0.22) !important;
+}
+
+/* Вкладки епох: анімоване збільшення активної епохи */
+.era-tabs {
+    gap: 12px !important;
+    padding: 10px 6px 14px !important;
+    align-items: center !important;
+}
+.era-tab {
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.28s ease,
+                filter 0.25s ease,
+                border-color 0.25s ease !important;
+    transform-origin: center center;
+    opacity: 0.84;
+    border: 2px solid #8c5a2b !important;
+    border-radius: 12px !important;
+    font-weight: 800 !important;
+}
+.era-tab:hover {
+    transform: translateY(-2px) scale(1.04) !important;
+    opacity: 1;
+}
+.era-tab.active,
+.era-tab[aria-selected="true"] {
+    transform: translateY(-3px) scale(1.13) !important;
+    opacity: 1 !important;
+    z-index: 3 !important;
+    border: 3px solid #facc15 !important;
+    box-shadow:
+        0 8px 22px rgba(120, 53, 15, 0.45),
+        0 0 0 3px rgba(250, 204, 21, 0.45) !important;
+    filter: brightness(1.08) saturate(1.15) !important;
+    animation: eraActivePop 0.32s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+@keyframes eraActivePop {
+    0%   { transform: scale(0.96); }
+    65%  { transform: translateY(-4px) scale(1.17); }
+    100% { transform: translateY(-3px) scale(1.13); }
+}
+
+/* Сітка рівнів та ще більші картинки фону рівня */
+.levels-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)) !important;
+    gap: 16px !important;
+}
+.level-card {
+    background: linear-gradient(180deg, #fff6df 0%, #f3dfb3 100%) !important;
+    border: 3px solid #8c5a2b !important;
+    border-radius: 14px !important;
+    padding: 10px !important;
+    box-shadow: inset 0 0 0 2px #e6c27a, 0 6px 16px rgba(45, 24, 8, 0.25) !important;
+    transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+}
+.level-card:hover {
+    transform: translateY(-3px) scale(1.015) !important;
+    box-shadow: inset 0 0 0 2px #facc15, 0 10px 22px rgba(45, 24, 8, 0.35) !important;
+}
+.level-thumb,
+.level-card canvas,
+.level-card img {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 175px !important;
+    max-height: 250px !important;
+    object-fit: cover !important;
+    border-radius: 10px !important;
+    border: 2px solid #7c4d20 !important;
+}
+
+/* Кнопка «На весь екран» — завжди помітна, блимає коли не на весь екран */
+#menu-fs-btn,
+.fs-btn-main {
+    font-size: clamp(15px, 1.8vw, 19px) !important;
+    padding: 10px 18px !important;
+    font-weight: 800 !important;
+    border: 2px solid #fef08a !important;
+    background: linear-gradient(135deg, #d97706, #facc15) !important;
+    color: #1f1206 !important;
+    border-radius: 10px !important;
+}
+#menu-fs-btn.fs-pulse,
+.fs-btn-main.fs-pulse {
+    animation: fsAttentionPulse 1.05s infinite ease-in-out !important;
+}
+@media (max-width: 720px) {
+    .levels-grid {
+        grid-template-columns: 1fr !important;
+    }
+    .era-tab.active {
+        transform: scale(1.06) !important;
+    }
+    .level-thumb,
+    .level-card canvas,
+    .level-card img {
+        min-height: 155px !important;
+        max-height: 210px !important;
+    }
+}
