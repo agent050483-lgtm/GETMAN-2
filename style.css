@@ -1001,3 +1001,12 @@ button:active {
         display: flex !important;
     }
 }
+
+
+.whack-boss-box { max-width: 620px; }
+.whack-topbar { display: flex; justify-content: space-around; gap: 10px; font-weight: bold; margin-bottom: 8px; }
+.whack-boss-select { display: flex; justify-content: center; gap: 10px; margin-bottom: 8px; }
+.whack-boss-btn.active { outline: 3px solid #facc15; transform: scale(1.03); }
+#whackBossCanvas { width: 100%; max-width: 560px; height: auto; border-radius: 10px; border: 2px solid #facc15; background: #16213e; cursor: pointer; display: block; margin: 0 auto 10px; }
+.whack-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+.whack-actions button { padding: 7px 6px; font-size: 13px; border-radius: 8px; cursor: pointer; }

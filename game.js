@@ -7928,3 +7928,219 @@ function startFreshGame() {
 window.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => showStartupSaveModalIfNeeded(), 120);
 });
+
+
+// ================= МІНІ-ГРА «ВДАР БОСА» (ЗА МОНЕТИ) =================
+const WHACK_BOSSES = [
+    { id: 0, name: 'Бос #1', imgSrc: 'boss_whack_1.png', accent: '#ef4444' },
+    { id: 1, name: 'Бос #2', imgSrc: 'boss_whack_2.png', accent: '#f97316' }
+];
+
+const WHACK_ACTIONS = {
+    slap:     { label: 'Ляпас',           emoji: '✋', shake: 12, color: '#fde047', freq: 520 },
+    knuckle:  { label: "Реп'ян рукою",    emoji: '👊', shake: 16, color: '#fb923c', freq: 240 },
+    nape:     { label: 'Підзатильник',    emoji: '🤜', shake: 18, color: '#f43f5e', freq: 190 },
+    bottle:   { label: 'Пляшка об голову',emoji: '🍾', shake: 26, color: '#38bdf8', freq: 880 },
+    shoe:     { label: 'Чобіт / Стусан',  emoji: '👞', shake: 22, color: '#a855f7', freq: 160 },
+    mace:     { label: 'Булава гетьмана', emoji: '🔱', shake: 32, color: '#facc15', freq: 110 }
+};
+
+const whackBossImgs = WHACK_BOSSES.map(b => {
+    const im = new Image();
+    im.src = b.imgSrc;
+    im.loaded = false;
+    im.onload = () => { im.loaded = true; if (typeof renderWhackBossCanvas === 'function') renderWhackBossCanvas(); };
+    return im;
+});
+
+let whackState = {
+    bossIdx: 0,
+    combo: 0,
+    hits: 0,
+    shake: 0,
+    flash: 0,
+    recoilX: 0,
+    recoilRot: 0,
+    lastAction: null,
+    animId: null
+};
+
+function getPlayerCoins() {
+    if (typeof player !== 'undefined' && player && typeof player.coins === 'number') {
+        return player.coins;
+    }
+    try {
+        const raw = localStorage.getItem('getman_saved_session_v1');
+        if (raw) {
+            const s = JSON.parse(raw);
+            if (typeof s.coins === 'number') return s.coins;
+        }
+    } catch (e) {}
+    return 0;
+}
+
+function setPlayerCoins(val) {
+    const clean = Math.max(0, Math.floor(val));
+    if (typeof player !== 'undefined' && player) {
+        player.coins = clean;
+    }
+    try {
+        const raw = localStorage.getItem('getman_saved_session_v1');
+        const snap = raw ? JSON.parse(raw) : { currentLevelIdx: 0, hp: 5, maxHp: 5, knives: 3, pistolAmmo: 2 };
+        snap.coins = clean;
+        snap.savedAt = Date.now();
+        localStorage.setItem('getman_saved_session_v1', JSON.stringify(snap));
+    } catch (e) {}
+    if (typeof updateHUD === 'function') updateHUD();
+}
+
+function playWhackSfx(kind) {
+    const act = WHACK_ACTIONS[kind] || WHACK_ACTIONS.slap;
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = kind === 'bottle' ? 'triangle' : 'sawtooth';
+        const now = ctx.currentTime;
+        osc.frequency.setValueAtTime(act.freq, now);
+        osc.frequency.exponentialRampToValueAtTime(65, now + 0.16);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.19);
+    } catch (e) {}
+}
+
+function selectWhackBoss(idx) {
+    whackState.bossIdx = (idx === 1) ? 1 : 0;
+    whackState.combo = 0;
+    const b0 = document.getElementById('whack-boss-0');
+    const b1 = document.getElementById('whack-boss-1');
+    if (b0) b0.classList.toggle('active', whackState.bossIdx === 0);
+    if (b1) b1.classList.toggle('active', whackState.bossIdx === 1);
+    renderWhackBossCanvas();
+}
+
+function openWhackBossModal() {
+    const endModal = document.getElementById('end-modal');
+    if (endModal) endModal.classList.add('hidden');
+    const modal = document.getElementById('whack-boss-modal');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    updateWhackHud();
+    startWhackLoop();
+    const cvs = document.getElementById('whackBossCanvas');
+    if (cvs && !cvs._whackBound) {
+        cvs._whackBound = true;
+        cvs.addEventListener('click', () => buyAndExecuteWhack('slap', 20));
+    }
+}
+
+function closeWhackBossModal() {
+    const modal = document.getElementById('whack-boss-modal');
+    if (modal) modal.classList.add('hidden');
+    if (whackState.animId) {
+        cancelAnimationFrame(whackState.animId);
+        whackState.animId = null;
+    }
+}
+
+function updateWhackHud() {
+    const cEl = document.getElementById('whack-coins');
+    const cbEl = document.getElementById('whack-combo');
+    const hEl = document.getElementById('whack-hits');
+    if (cEl) cEl.innerText = String(getPlayerCoins());
+    if (cbEl) cbEl.innerText = String(whackState.combo);
+    if (hEl) hEl.innerText = String(whackState.hits);
+}
+
+function buyAndExecuteWhack(kind, cost) {
+    const coins = getPlayerCoins();
+    const st = document.getElementById('whack-status');
+    if (coins < cost) {
+        if (st) st.innerText = `❌ Недостатньо монет! Потрібно ${cost} 🪙, є ${coins} 🪙.`;
+        return;
+    }
+    setPlayerCoins(coins - cost);
+    const act = WHACK_ACTIONS[kind] || WHACK_ACTIONS.slap;
+    whackState.combo += 1;
+    whackState.hits += 1;
+    whackState.shake = act.shake;
+    whackState.flash = 1.0;
+    whackState.recoilX = 28;
+    whackState.recoilRot = 0.24;
+    whackState.lastAction = act;
+    playWhackSfx(kind);
+    if (st) st.innerText = `${act.emoji} ${act.label}! Комбо x${whackState.combo} (-${cost} 🪙)`;
+    updateWhackHud();
+}
+
+function renderWhackBossCanvas() {
+    const cvs = document.getElementById('whackBossCanvas');
+    if (!cvs) return;
+    const ctx = cvs.getContext('2d');
+    const W = cvs.width, H = cvs.height;
+    ctx.clearRect(0, 0, W, H);
+
+    ctx.save();
+    if (whackState.shake > 0.5) {
+        const dx = (Math.random() - 0.5) * whackState.shake;
+        const dy = (Math.random() - 0.5) * whackState.shake;
+        ctx.translate(dx, dy);
+    }
+
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(0, 0, W, H);
+
+    const boss = WHACK_BOSSES[whackState.bossIdx] || WHACK_BOSSES[0];
+    const img = whackBossImgs[whackState.bossIdx];
+
+    ctx.save();
+    ctx.translate(W * 0.5 + whackState.recoilX, H * 0.54);
+    ctx.rotate(whackState.recoilRot);
+    if (img && img.complete && img.naturalWidth > 0) {
+        const targetH = 210;
+        const targetW = (img.naturalWidth / img.naturalHeight) * targetH;
+        ctx.drawImage(img, -targetW * 0.5, -targetH * 0.5, targetW, targetH);
+    } else {
+        ctx.fillStyle = boss.accent;
+        ctx.beginPath();
+        ctx.arc(0, 0, 72, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.restore();
+
+    if (whackState.flash > 0.05 && whackState.lastAction) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.9, whackState.flash);
+        ctx.font = 'bold 54px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText(whackState.lastAction.emoji, W * 0.62, H * 0.42);
+        ctx.font = 'bold 24px Oswald, Arial';
+        ctx.fillStyle = whackState.lastAction.color;
+        ctx.fillText(`${whackState.lastAction.label.toUpperCase()}!`, W * 0.5, 42);
+        ctx.restore();
+    }
+
+    ctx.restore();
+}
+
+function startWhackLoop() {
+    if (whackState.animId) cancelAnimationFrame(whackState.animId);
+    const step = () => {
+        whackState.shake *= 0.84;
+        whackState.flash *= 0.88;
+        whackState.recoilX *= 0.78;
+        whackState.recoilRot *= 0.78;
+        renderWhackBossCanvas();
+        const modal = document.getElementById('whack-boss-modal');
+        if (modal && !modal.classList.contains('hidden')) {
+            whackState.animId = requestAnimationFrame(step);
+        }
+    };
+    whackState.animId = requestAnimationFrame(step);
+}
