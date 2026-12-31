@@ -740,9 +740,7 @@ const SFX_PATHS = {
     vodka: 'vodka.wav'
 };
 
-const LEVEL_BGM = {
-    0: 'bgm_lvl1_cossack_sich.mp3'
-};
+const LEVEL_BGM = { 0: 'bgm_lvl1_cossack_sich.mp3', 1: 'bgm_lvl2_khmelnychchyna.mp3' };
 
 const ERA_BGM = {
     0: 'bgm_lvl1_cossack_sich.mp3',
@@ -1243,9 +1241,15 @@ function renderLevelsGrid() {
     const bonusUnlocked = (typeof isBonusEraUnlocked === 'function') ? isBonusEraUnlocked() : false;
     const bonusTabBtn = document.getElementById('bonus-era-tab');
     if (bonusTabBtn) {
-        bonusTabBtn.innerText = bonusUnlocked
-            ? '👑 IV. Бонус: Князі Русі-України (13–16)'
-            : '🔒 IV. Бонус: Князі (13–16)';
+        if (bonusUnlocked) {
+            bonusTabBtn.classList.remove('hidden');
+            bonusTabBtn.style.display = '';
+            bonusTabBtn.innerText = '👑 IV. Бонус: Князі Русі-України (13–16)';
+        } else {
+            bonusTabBtn.classList.add('hidden');
+            bonusTabBtn.style.display = 'none';
+            if (activeEraTab === 3) activeEraTab = 0;
+        }
     }
 
     if (activeEraTab === 3 && !bonusUnlocked) {
@@ -8309,3 +8313,22 @@ function startWhackLoop() {
     };
     whackState.animId = requestAnimationFrame(step);
 }
+
+
+// === V22: Оновлення блимання кнопки «На весь екран» ===
+function updateFullscreenBtnPulse() {
+    const btn = document.getElementById('menu-fs-btn');
+    if (!btn) return;
+    const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+    if (isFs) {
+        btn.classList.remove('fs-pulse');
+        btn.innerText = '⛶ Згорнути екран';
+    } else {
+        btn.classList.add('fs-pulse');
+        btn.innerText = '⛶ На весь екран';
+    }
+}
+document.addEventListener('fullscreenchange', updateFullscreenBtnPulse);
+document.addEventListener('webkitfullscreenchange', updateFullscreenBtnPulse);
+document.addEventListener('DOMContentLoaded', updateFullscreenBtnPulse);
+window.addEventListener('load', updateFullscreenBtnPulse);

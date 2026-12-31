@@ -49,7 +49,7 @@
                     </div>
                 </div>
                 <button class="fs-btn" onclick="openWhackEnemyModal()">🥊 Вдар ворога</button>
-                <button class="fs-btn" onclick="toggleFullscreen()">⛶ На весь екран</button>
+                <button id="menu-fs-btn" class="fs-btn fs-btn-main fs-pulse" onclick="toggleFullscreen()">⛶ На весь екран</button>
             </div>
             <p class="subtitle">Ліво / Право • Драбини та Канати ▲▼ • Увага: Горілка інвертує кнопки на 10с!</p>
 
@@ -57,7 +57,7 @@
                 <button class="era-tab active" data-era="0" onclick="selectEraTab(0)">⚔️ I. Козацька доба (1–4)</button>
                 <button class="era-tab" data-era="1" onclick="selectEraTab(1)">🛡️ II. Сучасність та Війна (5–8)</button>
                 <button class="era-tab" data-era="2" onclick="selectEraTab(2)">🚀 III. Переможне Майбутнє (9–12)</button>
-                <button id="bonus-era-tab" class="era-tab era-tab-bonus" data-era="3" onclick="selectEraTab(3)">👑 IV. Бонус: Князі Русі-України (13–16)</button>
+                <button id="bonus-era-tab" class="era-tab era-tab-bonus hidden" style="display:none;" data-era="3" onclick="selectEraTab(3)">👑 IV. Бонус: Князі Русі-України (13–16)</button>
             </div>
 
             <div id="levels-grid" class="levels-grid"></div>
