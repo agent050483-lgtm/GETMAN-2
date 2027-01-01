@@ -8597,26 +8597,46 @@ window.isGodMode = function() {
 
 
 
-// === V32: Видимі шкали HP ворогів (DOM-оверлей поверх gameCanvas) + стабілізація швидкості рівнів ===
-(function() {
-    // 1. Стабілізація швидкості: обмежуємо стрибки requestAnimationFrame / performance.now і множники швидкості
-    const origRAF = window.requestAnimationFrame.bind(window);
-    let lastRaf = 0;
-    const minFrameMs = 1000 / 65; // запобігає прискоренню на 120/144Hz екранах
-    window.requestAnimationFrame = function(cb) {
-        return origRAF(function(ts) {
-            if (lastRaf && (ts - lastRaf) < minFrameMs) {
-                return origRAF(function(ts2) {
-                    lastRaf = ts2;
-                    cb(ts2);
-                });
-            }
-            lastRaf = ts;
-            cb(ts);
-        });
-    };
 
-    // 2. Надійні шкали HP ворогів зверху через DOM-оверлей (не залежать від трансформів/очисток 2D-контексту)
+
+// === V33: Прив'язка предметів до платформ, видимі шкали HP ворогів, без rAF-хаку швидкості ===
+(function() {
+    // 1. Прив'язка предметів (кущів, сердець, монет тощо) до найближчої опори/платформи
+    function snapItemsToPlatforms() {
+        try {
+            const plats = (typeof platforms !== 'undefined' && Array.isArray(platforms)) ? platforms : [];
+            const gY = (typeof groundY === 'number') ? groundY : null;
+            const list = (typeof items !== 'undefined' && Array.isArray(items)) ? items : [];
+            for (let i = 0; i < list.length; i++) {
+                const it = list[i];
+                if (!it || typeof it.y !== 'number') continue;
+                const ih = it.h || 32;
+                let targetY = null;
+                let bestDy = 140;
+                for (let p = 0; p < plats.length; p++) {
+                    const pl = plats[p];
+                    if (!pl) continue;
+                    const cx = (it.x || 0) + (it.w || 24) * 0.5;
+                    if (cx >= (pl.x || 0) - 10 && cx <= (pl.x || 0) + (pl.w || 0) + 10) {
+                        const dy = (pl.y || 0) - (it.y + ih);
+                        if (dy > 0 && dy < bestDy) {
+                            bestDy = dy;
+                            targetY = pl.y - ih;
+                        }
+                    }
+                }
+                if (targetY === null && gY !== null) {
+                    const dy = gY - (it.y + ih);
+                    if (dy > 0 && dy < 120) targetY = gY - ih;
+                }
+                if (targetY !== null) {
+                    it.y = targetY;
+                }
+            }
+        } catch (e) {}
+    }
+
+    // 2. Шкали HP ворогів зверху через DOM-оверлей (тільки коли є живі вороги на екрані)
     function getEnemyList() {
         if (typeof enemies !== 'undefined' && Array.isArray(enemies) && enemies.length) return enemies;
         if (Array.isArray(window.enemies) && window.enemies.length) return window.enemies;
@@ -8624,32 +8644,36 @@ window.isGodMode = function() {
     }
 
     function ensureHp(e, i) {
-        if (!e._v32Max) {
+        if (!e._v33Max) {
             const mod = i % 3;
             const maxH = e.isBoss ? 6 : (mod === 0 ? 4 : (mod === 1 ? 3 : 2));
-            e._v32Max = maxH;
-            e._v32Hp = maxH;
-            e._v32Last = (typeof e.hp === 'number') ? e.hp : maxH;
+            e._v33Max = maxH;
+            e._v33Hp = maxH;
+            e._v33Last = (typeof e.hp === 'number') ? e.hp : maxH;
         }
-        if (typeof e.hp === 'number' && e.hp < e._v32Last) {
-            e._v32Hp = Math.max(0, e._v32Hp - Math.max(1, e._v32Last - e.hp));
+        if (typeof e.hp === 'number' && e.hp < e._v33Last) {
+            e._v33Hp = Math.max(0, e._v33Hp - Math.max(1, e._v33Last - e.hp));
         }
-        if (typeof e.hp === 'number') e._v32Last = e.hp;
+        if (typeof e.hp === 'number') e._v33Last = e.hp;
         return e;
     }
 
-    function syncEnemyBars() {
+    function syncOverlay() {
+        snapItemsToPlatforms();
+
         const host = document.getElementById('v32-enemy-bars');
         const cvs = document.getElementById('gameCanvas');
         if (!host || !cvs) return;
 
+        const menu = document.getElementById('main-menu');
+        const menuVisible = menu && !menu.classList.contains('hidden');
         const rect = cvs.getBoundingClientRect();
-        const isPlaying = rect.width > 50 && rect.height > 50 &&
-            !(document.getElementById('main-menu') && !document.getElementById('main-menu').classList.contains('hidden') && rect.height < 10);
+        const isPlaying = !menuVisible && rect.width > 80 && rect.height > 80;
 
         const list = getEnemyList();
-        if (!list.length || !isPlaying) {
-            if (host.innerHTML) host.innerHTML = '';
+        if (!isPlaying || !list.length) {
+            host.style.display = 'none';
+            host.innerHTML = '';
             return;
         }
 
@@ -8667,25 +8691,31 @@ window.isGodMode = function() {
             const ew = (e.w || 60) * scaleX;
             if (ex < rect.left - 120 || ex > rect.right + 120) continue;
 
-            const maxH = e._v32Max || 4;
-            const curH = Math.max(0, Math.min(maxH, e._v32Hp ?? maxH));
+            const maxH = e._v33Max || 4;
+            const curH = Math.max(0, Math.min(maxH, e._v33Hp ?? maxH));
             const pct = (curH / maxH) * 100;
             const color = pct > 60 ? '#22c55e' : (pct > 34 ? '#f59e0b' : '#ef4444');
-            const bw = Math.max(42, Math.min(84, ew * 0.8));
+            const bw = Math.max(40, Math.min(82, ew * 0.78));
             const bx = ex + (ew - bw) * 0.5;
             const by = Math.max(rect.top + 4, ey - 14);
 
-            html += `<div style="position:fixed;left:${bx.toFixed(1)}px;top:${by.toFixed(1)}px;width:${bw.toFixed(1)}px;height:7px;background:rgba(15,10,8,0.82);border:1px solid rgba(255,244,196,0.85);border-radius:3px;overflow:hidden;">` +
-                    `<div style="width:${pct.toFixed(1)}%;height:100%;background:${color};transition:width 0.12s ease;"></div>` +
+            html += `<div style="position:fixed;left:${bx.toFixed(1)}px;top:${by.toFixed(1)}px;width:${bw.toFixed(1)}px;height:6px;background:rgba(15,10,8,0.82);border:1px solid rgba(255,244,196,0.85);border-radius:3px;overflow:hidden;">` +
+                    `<div style="width:${pct.toFixed(1)}%;height:100%;background:${color};"></div>` +
                     `</div>`;
         }
-        host.innerHTML = html;
+
+        if (html) {
+            host.style.display = 'block';
+            host.innerHTML = html;
+        } else {
+            host.style.display = 'none';
+            host.innerHTML = '';
+        }
     }
 
-    // Синхронізація шкали героя при зміні HP
     let prevHeroHp = null;
     setInterval(function() {
-        syncEnemyBars();
+        syncOverlay();
         if (typeof player === 'object' && player && typeof player.hp === 'number') {
             const maxHp = player.maxHp || 100;
             if (prevHeroHp !== null && player.hp !== prevHeroHp) {
@@ -8694,11 +8724,11 @@ window.isGodMode = function() {
                 if (box && fill) {
                     fill.style.width = Math.max(0, Math.min(100, (player.hp / Math.max(1, maxHp)) * 100)) + '%';
                     box.classList.add('active');
-                    clearTimeout(window._v32HeroTimer);
-                    window._v32HeroTimer = setTimeout(() => box.classList.remove('active'), 1800);
+                    clearTimeout(window._v33HeroTimer);
+                    window._v33HeroTimer = setTimeout(() => box.classList.remove('active'), 1600);
                 }
             }
             prevHeroHp = player.hp;
         }
-    }, 50);
+    }, 80);
 })();

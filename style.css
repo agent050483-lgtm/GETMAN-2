@@ -1407,25 +1407,29 @@ button:active {
 }
 
 
-/* === V30: Напівпрозора шкала героя при зміні HP + анімація бою/смерті === */
+
+
+/* === V33: Напівпрозорий спалах шкали героя (тільки при зміні HP) === */
 #v30-hero-hp-flash {
     position: fixed;
-    top: 14px;
+    top: 12px;
     left: 50%;
     transform: translateX(-50%);
-    width: min(260px, 55vw);
-    height: 14px;
-    background: rgba(20, 12, 8, 0.35);
-    border: 1.5px solid rgba(255, 235, 180, 0.45);
+    width: min(240px, 50vw);
+    height: 10px;
+    background: rgba(15, 10, 8, 0.35);
+    border: 1px solid rgba(255, 240, 190, 0.45);
     border-radius: 999px;
     overflow: hidden;
     pointer-events: none;
     opacity: 0;
-    transition: opacity 0.35s ease;
+    visibility: hidden;
+    transition: opacity 0.35s ease, visibility 0.35s ease;
     z-index: 99950;
 }
 #v30-hero-hp-flash.active {
-    opacity: 0.82;
+    opacity: 0.78;
+    visibility: visible;
 }
 #v30-hero-hp-flash-fill {
     height: 100%;
