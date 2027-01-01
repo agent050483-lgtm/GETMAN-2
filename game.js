@@ -9013,7 +9013,7 @@ window.isGodMode = function() {
     const origDrawImage = CanvasRenderingContext2D.prototype.drawImage;
     CanvasRenderingContext2D.prototype.drawImage = function(img) {
         try {
-            if (img && img.src && img.src.includes('enemy_b1_1') && !img.src.includes('climb_')) {
+            if (img && img.src && (img.src.includes('enemy_b1_1') || img.src.includes('enemy_b1_2')) && !img.src.includes('climb_')) {
                 const list = (typeof enemies !== 'undefined' && Array.isArray(enemies)) ? enemies : [];
                 const active = list.find(e => e && !e.defeated && !e.dead && isJanissary(e) && isEnemyClimbing(e));
                 if (active) {
@@ -9027,4 +9027,106 @@ window.isGodMode = function() {
         } catch (e) {}
         return origDrawImage.apply(this, arguments);
     };
+})();
+
+
+// === V38: Анти-телепортація ворогів, контактні тіні (об'єм) та прокрутка списку міні-ігор на телефоні ===
+(function() {
+    // 1. Анти-телепортація: не дозволяємо різких стрибків координат ворогів без явного удару/відкидання
+    const MAX_JUMP_X = 240;
+    const MAX_JUMP_Y = 220;
+    setInterval(function() {
+        const list = (typeof enemies !== 'undefined' && Array.isArray(enemies)) ? enemies : [];
+        for (let i = 0; i < list.length; i++) {
+            const en = list[i];
+            if (!en || en.defeated || en.dead) continue;
+            if (typeof en._v38LastX === 'number' && typeof en._v38LastY === 'number') {
+                const dx = Math.abs((en.x || 0) - en._v38LastX);
+                const dy = Math.abs((en.y || 0) - en._v38LastY);
+                if (dx > MAX_JUMP_X && !en.flying && !en._knockbackActive) {
+                    en.x = en._v38LastX + Math.sign((en.x || 0) - en._v38LastX) * 28;
+                }
+                if (dy > MAX_JUMP_Y && !en.flying && !en._climbingTargetY) {
+                    en.y = en._v38LastY;
+                }
+            }
+            en._v38LastX = en.x;
+            en._v38LastY = en.y;
+        }
+    }, 50);
+
+    // 2. Об'єм і контактні тіні на Canvas (під ворогами та гравцем)
+    function drawContactShadows() {
+        const cvs = document.getElementById('gameCanvas');
+        const menu = document.getElementById('main-menu');
+        if (!cvs || (menu && !menu.classList.contains('hidden'))) return;
+        const ctx = cvs.getContext('2d');
+        if (!ctx) return;
+        const camX = (typeof camera === 'object' && camera && typeof camera.x === 'number') ? camera.x : 0;
+        const camY = (typeof camera === 'object' && camera && typeof camera.y === 'number') ? camera.y : 0;
+
+        ctx.save();
+        // Тінь гравця
+        if (typeof player === 'object' && player && typeof player.x === 'number') {
+            const px = player.x - camX + (player.w || 48) * 0.5;
+            const py = player.y - camY + (player.h || 72);
+            const gY = (typeof groundY === 'number') ? (groundY - camY) : py;
+            const sy = Math.max(py, Math.min(gY, py + 24));
+            const grad = ctx.createRadialGradient(px, sy, 2, px, sy, (player.w || 48) * 0.65);
+            grad.addColorStop(0, 'rgba(0, 0, 0, 0.45)');
+            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.ellipse(px, sy + 2, (player.w || 48) * 0.62, 8, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        // Тіні ворогів
+        const list = (typeof enemies !== 'undefined' && Array.isArray(enemies)) ? enemies : [];
+        for (let i = 0; i < list.length; i++) {
+            const en = list[i];
+            if (!en || en.defeated || en.dead || (typeof en.hp === 'number' && en.hp <= 0)) continue;
+            const ex = (en.x || 0) - camX + (en.w || 52) * 0.5;
+            const ey = (en.y || 0) - camY + (en.h || 68);
+            const rx = Math.max(18, (en.w || 52) * 0.58);
+            const grad = ctx.createRadialGradient(ex, ey, 2, ex, ey, rx);
+            grad.addColorStop(0, 'rgba(0, 0, 0, 0.42)');
+            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.ellipse(ex, ey + 2, rx, 7.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    if (typeof drawGame === 'function') {
+        const origDraw = drawGame;
+        drawGame = function() {
+            drawContactShadows();
+            return origDraw.apply(this, arguments);
+        };
+    }
+
+    // 3. Фікс прокрутки вікна міні-ігор у Режимі БОГА на мобільних пристроях
+    const origOpenGod = window.openGodMiniGamesModal;
+    if (typeof origOpenGod === 'function') {
+        window.openGodMiniGamesModal = function() {
+            const r = origOpenGod.apply(this, arguments);
+            const modal = document.getElementById('god-minigames-modal');
+            const listEl = document.getElementById('god-minigames-list');
+            if (modal) {
+                modal.style.overflowY = 'auto';
+                modal.style.webkitOverflowScrolling = 'touch';
+                modal.style.alignItems = 'flex-start';
+                modal.style.padding = '14px 8px';
+            }
+            if (listEl) {
+                listEl.style.maxHeight = '65vh';
+                listEl.style.overflowY = 'auto';
+                listEl.style.webkitOverflowScrolling = 'touch';
+                listEl.style.touchAction = 'pan-y';
+            }
+            return r;
+        };
+    }
 })();
