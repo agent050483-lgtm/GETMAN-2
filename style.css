@@ -1453,3 +1453,17 @@ button:active {
     -webkit-overflow-scrolling: touch;
     touch-action: pan-y;
 }
+
+/* V39: Напівпрозорі кнопки керування гонкою по боках та повноекранний режим 11 рівня */
+#minigame-modal .mg-pad,
+#minigame-modal .mg-controls,
+#minigame-modal .touch-pad {
+    background: rgba(15, 23, 42, 0.28) !important;
+    backdrop-filter: blur(2px);
+}
+#minigame-modal button {
+    opacity: 0.72;
+}
+#minigame-modal button:active {
+    opacity: 0.96;
+}
