@@ -5061,7 +5061,7 @@ function triggerMiniAction() {
             st.dropoffZone = nextD;
         }
 
-        let currentStreet = 'Кам'янець-Подільський';
+        let currentStreet = 'Кам\'янець-Подільський';
         for (const s of st.streets) {
             const horiz = Math.abs(s.y2 - s.y1) < 10;
             if (horiz && Math.abs(st.taxiY - s.y1) < s.w * 0.75 && st.taxiX >= s.x1 && st.taxiX <= s.x2) currentStreet = s.name;
