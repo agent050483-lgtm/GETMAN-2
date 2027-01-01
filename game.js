@@ -7191,7 +7191,7 @@ function stepMiniGame(ts) {
                 ctx.rotate(tc.horiz ? (tc.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (tc.dir > 0 ? Math.PI : 0));
                 const sp = V394_CAR_SPRITES[tc.sprite];
                 const isBus = tc.sprite.includes('bus');
-                const dims = drawSpriteAspect(sp, isBus ? 114 : 84);
+                const dims = drawSpriteAspect(sp, isBus ? 104 : 74);
                 if (tc.turnDir !== 0 && blinkOn) {
                     ctx.fillStyle = '#fb923c';
                     const bx = tc.turnDir < 0 ? -dims.w * 0.42 : dims.w * 0.25;
@@ -7225,7 +7225,7 @@ function stepMiniGame(ts) {
                 ctx.translate(st.taxiX, st.taxiY);
                 ctx.rotate(st.taxiAngle + Math.PI / 2);
                 const heroCar = V394_CAR_SPRITES['car_peugeot_blue.png'];
-                const dims = drawSpriteAspect(heroCar, 92);
+                const dims = drawSpriteAspect(heroCar, 80);
                 if (Math.abs(st.taxiSteer) > 0.15 && blinkOn) {
                     ctx.fillStyle = '#fb923c';
                     const bx = st.taxiSteer < 0 ? -dims.w * 0.44 : dims.w * 0.25;
@@ -7268,10 +7268,10 @@ function stepMiniGame(ts) {
                     const depth = Math.max(0.18, 1 - dist / 460);
                     const sx = W * 0.5 + (dx * 0.35 - steerShift * 0.4) * depth;
                     const sy = horizonY + depth * (H * 0.34);
-                    const ch = 26 + depth * 46;
+                    const ch = 24 + depth * 40;
                     const sp = V394_CAR_SPRITES[tc.sprite];
                     const aspect = sp && sp.complete && sp.naturalWidth > 0 ? (sp.naturalWidth / Math.max(1, sp.naturalHeight)) : 0.42;
-                    const cw = Math.min(ch * 1.35, ch * aspect * 2.1);
+                    const cw = Math.max(18, Math.min(ch * 1.6, ch * aspect * 2.4));
                     if (sp && sp.complete && sp.naturalWidth > 0) ctx.drawImage(sp, sx - cw / 2, sy - ch / 2, cw, ch);
                 }
             }
@@ -7337,20 +7337,6 @@ function stepMiniGame(ts) {
         ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.5; ctx.strokeRect(hornBtnX, hornBtnY, hornBtnW, hornBtnH);
         ctx.fillStyle = '#fde047'; ctx.font = 'bold 15px Arial';
         ctx.fillText('📣 СИГНАЛ (H)', hornBtnX + hornBtnW / 2, hornBtnY + 30);
-        ctx.textAlign = 'left';
-
-        if (st.taxiMsgTimer > 0 && st.taxiMsg) {
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
-            ctx.fillRect(W / 2 - 290, H - 188, 580, 34);
-            ctx.fillStyle = '#fde047'; ctx.font = 'bold 15px Arial'; ctx.textAlign = 'center';
-            ctx.fillText(st.taxiMsg, W / 2, H - 166);
-            ctx.textAlign = 'left';
-        }
-    }H };
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)'; ctx.fillRect(camBtnX, camBtnY, camBtnW, camBtnH);
-        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5; ctx.strokeRect(camBtnX, camBtnY, camBtnW, camBtnH);
-        ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 15px Arial'; ctx.textAlign = 'center';
-        ctx.fillText('📷 КАМЕРА (V)', camBtnX + camBtnW / 2, camBtnY + 30);
         ctx.textAlign = 'left';
 
         if (st.taxiMsgTimer > 0 && st.taxiMsg) {
