@@ -8593,200 +8593,195 @@ window.isGodMode = function() {
 })();
 
 
-// === V30: Шкали життя ворогів зверху, напівпрозорий спалах шкали героя при зміні HP, 2-4 удари, анімація бою та смерті ===
-(function() {
-    const deathParticles = [];
-    const hitFlashes = [];
-    let lastPlayerHp = null;
-    let heroFlashTimer = null;
 
-    function getEnemyMaxHits(e, idx) {
-        if (e && e._v30MaxHp) return e._v30MaxHp;
-        const mod = (idx % 3); // 0 -> 4 удари, 1 -> 3 удари, 2 -> 2 удари
-        const hits = e && e.isBoss ? 6 : (mod === 0 ? 4 : (mod === 1 ? 3 : 2));
-        if (e) {
-            e._v30MaxHp = hits;
-            e._v30Hp = hits;
-            e._v30HitAnim = 0;
-            e._v30AttackAnim = 0;
-            e._v30DeadAnim = 0;
+
+// === V31: Надійні шкали HP ворогів зверху, напівпрозора шкала героя при зміні HP, 2-4 удари, анімація бою та смерті ===
+(function() {
+    const ghosts = [];
+    const bursts = [];
+    const hits = [];
+    let lastHp = null;
+    let lastMaxHp = null;
+    let heroFlashUntil = 0;
+
+    function ensureEnemyStats(e, idx) {
+        if (!e || typeof e !== 'object') return null;
+        if (!e._v31Max) {
+            const mod = idx % 3;
+            const maxH = e.isBoss ? 6 : (mod === 0 ? 4 : (mod === 1 ? 3 : 2));
+            e._v31Max = maxH;
+            e._v31Hp = maxH;
+            e._v31LastHp = (typeof e.hp === 'number') ? e.hp : maxH;
+            e._v31HitFlash = 0;
+            e._v31Dead = 0;
         }
-        return hits;
+        if (typeof e.hp === 'number' && e.hp < e._v31LastHp) {
+            const diff = Math.max(1, e._v31LastHp - e.hp);
+            e._v31Hp = Math.max(0, e._v31Hp - diff);
+            e._v31HitFlash = 1.0;
+            hits.push({ x: e.x || 0, y: (e.y || 0) + 20, t: 1.0 });
+            if (e._v31Hp <= 0 && !e._v31GhostSpawned) {
+                e._v31GhostSpawned = true;
+                ghosts.push({
+                    x: e.x || 0,
+                    y: e.y || 0,
+                    w: e.w || 64,
+                    h: e.h || 64,
+                    vy: -1.4,
+                    rot: 0,
+                    life: 1.0,
+                    color: '#ef4444'
+                });
+                for (let k = 0; k < 18; k++) {
+                    const ang = (Math.PI * 2 * k) / 18;
+                    const spd = 2.2 + Math.random() * 4.5;
+                    bursts.push({
+                        x: (e.x || 0) + (e.w || 64) * 0.5,
+                        y: (e.y || 0) + (e.h || 64) * 0.5,
+                        vx: Math.cos(ang) * spd,
+                        vy: Math.sin(ang) * spd - 1.5,
+                        r: 3 + Math.random() * 4,
+                        life: 1.0,
+                        color: k % 2 === 0 ? '#f97316' : '#facc15'
+                    });
+                }
+            }
+        }
+        if (typeof e.hp === 'number') e._v31LastHp = e.hp;
+        return e;
     }
 
-    function triggerHeroHpFlash(hp, maxHp) {
+    function updateHeroFlashDOM(hp, maxHp) {
         const box = document.getElementById('v30-hero-hp-flash');
         const fill = document.getElementById('v30-hero-hp-flash-fill');
         if (!box || !fill) return;
         const pct = Math.max(0, Math.min(100, (hp / Math.max(1, maxHp)) * 100));
         fill.style.width = pct + '%';
         box.classList.add('active');
-        if (heroFlashTimer) clearTimeout(heroFlashTimer);
-        heroFlashTimer = setTimeout(() => {
-            box.classList.remove('active');
-        }, 1600);
+        heroFlashUntil = performance.now() + 1800;
     }
 
-    function spawnDeathBurst(x, y, color) {
-        for (let i = 0; i < 16; i++) {
-            const ang = (Math.PI * 2 * i) / 16 + (Math.random() - 0.5) * 0.3;
-            const spd = 2 + Math.random() * 5;
-            deathParticles.push({
-                x, y,
-                vx: Math.cos(ang) * spd,
-                vy: Math.sin(ang) * spd - 1.5,
-                r: 3 + Math.random() * 5,
-                life: 1.0,
-                color: color || '#ef4444'
-            });
-        }
-    }
-
-    // Перехоплюємо Canvas 2D drawImage для додавання шкал HP ворогів, анімації бою/смерті та спалаху героя
-    const origGetContext = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function(type, opts) {
-        const ctx = origGetContext.call(this, type, opts);
-        if (type === '2d' && this.id === 'gameCanvas' && !ctx._v30Hooked) {
-            ctx._v30Hooked = true;
-            const origDrawImage = ctx.drawImage.bind(ctx);
-            ctx.drawImage = function(img, ...args) {
-                try {
-                    const src = (img && img.src) ? img.src : '';
-                    const isEnemy = /enemy_|boss_|cruiser_|flying_car|tank_|boat_|modern_enemy|future_enemy|russian_shooter|javelin_soldier/i.test(src);
-                    const isHero = /hero_/i.test(src);
-
-                    if (isEnemy && Array.isArray(window.enemies) && window.enemies.length) {
-                        // Знаходимо найближчого ворога по координатах малювання
-                        const dx = args.length >= 4 ? args[args.length - 4] : args[0];
-                        const dy = args.length >= 4 ? args[args.length - 3] : args[1];
-                        const dw = args.length >= 4 ? args[args.length - 2] : (img.width || 60);
-                        let matched = null;
-                        let bestDist = 140;
-                        for (let i = 0; i < window.enemies.length; i++) {
-                            const e = window.enemies[i];
-                            if (!e) continue;
-                            getEnemyMaxHits(e, i);
-                            const dist = Math.hypot((e.x || 0) - dx, (e.y || 0) - dy);
-                            if (dist < bestDist) {
-                                bestDist = dist;
-                                matched = e;
-                            }
-                        }
-                        if (matched) {
-                            // Анімація бою (ривок вперед/спалах) та смерті
-                            if (matched.hp !== undefined && matched._lastRawHp !== undefined && matched.hp < matched._lastRawHp) {
-                                matched._v30Hp = Math.max(0, (matched._v30Hp ?? matched._v30MaxHp) - 1);
-                                matched._v30HitAnim = 1.0;
-                                hitFlashes.push({ x: dx + dw * 0.5, y: dy + 20, t: 1.0 });
-                                if (matched._v30Hp <= 0) {
-                                    matched._v30DeadAnim = 1.0;
-                                    spawnDeathBurst(dx + dw * 0.5, dy + dw * 0.4, '#f97316');
-                                }
-                            }
-                            matched._lastRawHp = matched.hp;
-
-                            ctx.save();
-                            if (matched._v30HitAnim > 0) {
-                                ctx.filter = 'brightness(2.2) saturate(0.4)';
-                                matched._v30HitAnim = Math.max(0, matched._v30HitAnim - 0.14);
-                            }
-                            if (matched._v30DeadAnim > 0) {
-                                ctx.globalAlpha = Math.max(0, matched._v30DeadAnim);
-                                matched._v30DeadAnim = Math.max(0, matched._v30DeadAnim - 0.06);
-                            }
-                            origDrawImage(img, ...args);
-                            ctx.restore();
-
-                            // Шкала життя ворога зверху (2-4 удари)
-                            const maxH = matched._v30MaxHp || 4;
-                            const curH = Math.max(0, Math.min(maxH, matched._v30Hp ?? maxH));
-                            const bw = Math.max(44, Math.min(84, dw * 0.75));
-                            const bh = 7;
-                            const bx = dx + (dw - bw) * 0.5;
-                            const by = dy - 14;
-                            ctx.save();
-                            ctx.fillStyle = 'rgba(15, 10, 8, 0.72)';
-                            ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
-                            const ratio = curH / maxH;
-                            ctx.fillStyle = ratio > 0.6 ? '#22c55e' : (ratio > 0.35 ? '#f59e0b' : '#ef4444');
-                            ctx.fillRect(bx, by, bw * ratio, bh);
-                            ctx.strokeStyle = 'rgba(255,240,190,0.75)';
-                            ctx.lineWidth = 1;
-                            ctx.strokeRect(bx, by, bw, bh);
-                            ctx.restore();
-                            return;
-                        }
-                    }
-
-                    if (isHero && typeof player !== 'undefined' && player) {
-                        const curHp = player.hp ?? 100;
-                        const maxHp = player.maxHp || 100;
-                        if (lastPlayerHp !== null && curHp !== lastPlayerHp) {
-                            triggerHeroHpFlash(curHp, maxHp);
-                            player._v30HurtAnim = 1.0;
-                            if (curHp <= 0) {
-                                player._v30DeadAnim = 1.0;
-                                spawnDeathBurst((player.x || 0) + 24, (player.y || 0) + 32, '#ef4444');
-                            }
-                        }
-                        lastPlayerHp = curHp;
-
-                        ctx.save();
-                        if (player._v30HurtAnim > 0) {
-                            ctx.globalAlpha = 0.65 + 0.35 * Math.sin(player._v30HurtAnim * Math.PI * 4);
-                            ctx.filter = 'drop-shadow(0 0 8px rgba(239,68,68,0.9))';
-                            player._v30HurtAnim = Math.max(0, player._v30HurtAnim - 0.08);
-                        }
-                        if (player._v30DeadAnim > 0) {
-                            ctx.globalAlpha = Math.max(0.15, player._v30DeadAnim);
-                            player._v30DeadAnim = Math.max(0, player._v30DeadAnim - 0.04);
-                        }
-                        origDrawImage(img, ...args);
-                        ctx.restore();
-                        return;
-                    }
-                } catch (err) {}
-                return origDrawImage(img, ...args);
-            };
-        }
-        return ctx;
-    };
-
-    // Оновлення частинок смерті та спалахів удару
-    setInterval(function() {
+    function renderOverlayHUD() {
         const cvs = document.getElementById('gameCanvas');
-        if (!cvs || (!deathParticles.length && !hitFlashes.length)) return;
-        const ctx = origGetContext.call(cvs, '2d');
+        if (!cvs) return;
+        const ctx = cvs.getContext('2d');
         if (!ctx) return;
 
-        for (let i = hitFlashes.length - 1; i >= 0; i--) {
-            const f = hitFlashes[i];
+        // Перевірка зміни HP героя
+        if (typeof player === 'object' && player && typeof player.hp === 'number') {
+            const maxHp = player.maxHp || 100;
+            if (lastHp !== null && (player.hp !== lastHp || maxHp !== lastMaxHp)) {
+                updateHeroFlashDOM(player.hp, maxHp);
+                if (player.hp <= 0) {
+                    ghosts.push({
+                        x: player.x || 0,
+                        y: player.y || 0,
+                        w: player.w || 56,
+                        h: player.h || 64,
+                        vy: -1.8,
+                        rot: -0.25,
+                        life: 1.0,
+                        color: '#dc2626'
+                    });
+                }
+            }
+            lastHp = player.hp;
+            lastMaxHp = maxHp;
+        }
+
+        const box = document.getElementById('v30-hero-hp-flash');
+        if (box && performance.now() > heroFlashUntil) {
+            box.classList.remove('active');
+        }
+
+        // Камера / зсув (якщо глобальна camera існує)
+        const camX = (typeof camera === 'object' && camera && typeof camera.x === 'number') ? camera.x : 0;
+        const camY = (typeof camera === 'object' && camera && typeof camera.y === 'number') ? camera.y : 0;
+
+        // Шкали HP ворогів зверху
+        const list = (typeof enemies !== 'undefined' && Array.isArray(enemies)) ? enemies : (Array.isArray(window.enemies) ? window.enemies : []);
+        for (let i = 0; i < list.length; i++) {
+            const e = ensureEnemyStats(list[i], i);
+            if (!e) continue;
+            const ex = (e.x || 0) - camX;
+            const ey = (e.y || 0) - camY;
+            const ew = e.w || 64;
+            if (ex < -150 || ex > cvs.width + 150) continue;
+
+            const maxH = e._v31Max || 4;
+            const curH = Math.max(0, Math.min(maxH, e._v31Hp ?? maxH));
+            const ratio = curH / maxH;
+            const bw = Math.max(46, Math.min(86, ew * 0.8));
+            const bh = 7;
+            const bx = ex + (ew - bw) * 0.5;
+            const by = ey - 16;
+
             ctx.save();
-            ctx.globalAlpha = f.t;
+            ctx.fillStyle = 'rgba(15, 10, 8, 0.78)';
+            ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+            ctx.fillStyle = ratio > 0.6 ? '#22c55e' : (ratio > 0.34 ? '#f59e0b' : '#ef4444');
+            ctx.fillRect(bx, by, bw * ratio, bh);
+            ctx.strokeStyle = 'rgba(255, 243, 196, 0.85)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(bx, by, bw, bh);
+            if (e._v31HitFlash > 0) {
+                ctx.fillStyle = `rgba(255, 255, 255, ${e._v31HitFlash * 0.75})`;
+                ctx.fillRect(bx, by, bw, bh);
+                e._v31HitFlash = Math.max(0, e._v31HitFlash - 0.12);
+            }
+            ctx.restore();
+        }
+
+        // Спалахи влучань
+        for (let i = hits.length - 1; i >= 0; i--) {
+            const h = hits[i];
+            ctx.save();
+            ctx.globalAlpha = h.t;
             ctx.strokeStyle = '#fde047';
             ctx.lineWidth = 3;
             ctx.beginPath();
-            ctx.arc(f.x, f.y, (1.2 - f.t) * 34, 0, Math.PI * 2);
+            ctx.arc(h.x - camX, h.y - camY, (1.2 - h.t) * 32, 0, Math.PI * 2);
             ctx.stroke();
             ctx.restore();
-            f.t -= 0.12;
-            if (f.t <= 0) hitFlashes.splice(i, 1);
+            h.t -= 0.12;
+            if (h.t <= 0) hits.splice(i, 1);
         }
 
-        for (let i = deathParticles.length - 1; i >= 0; i--) {
-            const p = deathParticles[i];
+        // Анімація смерті (привид / падіння силуету)
+        for (let i = ghosts.length - 1; i >= 0; i--) {
+            const g = ghosts[i];
+            ctx.save();
+            ctx.globalAlpha = g.life * 0.8;
+            ctx.translate((g.x - camX) + g.w * 0.5, (g.y - camY) + g.h * 0.5);
+            ctx.rotate(g.rot);
+            ctx.fillStyle = g.color;
+            ctx.beginPath();
+            ctx.roundRect(-g.w * 0.35, -g.h * 0.45, g.w * 0.7, g.h * 0.9, 14);
+            ctx.fill();
+            ctx.restore();
+            g.y += g.vy;
+            g.rot += 0.04;
+            g.life -= 0.035;
+            if (g.life <= 0) ghosts.splice(i, 1);
+        }
+
+        // Іскри смерті
+        for (let i = bursts.length - 1; i >= 0; i--) {
+            const p = bursts[i];
             ctx.save();
             ctx.globalAlpha = p.life;
             ctx.fillStyle = p.color;
             ctx.beginPath();
-            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.arc(p.x - camX, p.y - camY, p.r, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
             p.x += p.vx;
             p.y += p.vy;
             p.vy += 0.25;
-            p.life -= 0.05;
-            if (p.life <= 0) deathParticles.splice(i, 1);
+            p.life -= 0.045;
+            if (p.life <= 0) bursts.splice(i, 1);
         }
-    }, 33);
+    }
+
+    setInterval(renderOverlayHUD, 30);
 })();
