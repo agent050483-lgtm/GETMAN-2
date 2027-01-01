@@ -5016,917 +5016,497 @@ function triggerMiniAction() {
         const R = (typeof keys !== 'undefined' && keys.right) || (typeof mgInput !== 'undefined' && mgInput.right);
         const U = (typeof keys !== 'undefined' && keys.up) || (typeof mgInput !== 'undefined' && mgInput.up);
         const D = (typeof keys !== 'undefined' && keys.down) || (typeof mgInput !== 'undefined' && mgInput.down);
-        // === V40.0 (виправлено ReferenceError: cvs/W/H/ctx + збільшена карта Кам'янця-Подільського): 5-поверхівки по боках (вид зверху з антенами і тінями), реальні знаки ПДР України, гарантовані питання, спрайт людини вид зверху ===
-        if (!st.taxiInit || !Array.isArray(st.buildings) || !Array.isArray(st.signs) || !Array.isArray(st.pedestrians) || !Array.isArray(st.traffic)) {
-            st.taxiInit = true;
-            st.lane = 2; // 0,1 = зустрічні; 2,3 = попутні (правосторонній рух України)
-            st.laneX = 0;
-            st.roadOffset = 0;
-            st.baseSpeed = 6.0;
-            st.speedBoost = 0;
-            st.turboTimer = 0;
-            st.shieldTimer = 0;
-            st.magnetTimer = 0;
+
+        // === V40.4: Повністю переписана механіка гонок таксі по Кам'янцю-Подільському ===
+        // 3 види камери (0: Зверху / Top, 1: Динамічна / Chase, 2: Оглядова / Wide),
+        // гарантований рендер доріг, блокпости з об'їздом, велика інтерактивна карта, кнопки ВЛІВО/ВПРАВО та КАМЕРА.
+        if (!st.taxiV404Init) {
+            st.taxiV404Init = true;
+            st.camMode = 0; // 0 = Зверху, 1 = Динамічна, 2 = Оглядова
+            st.camCooldown = 0;
+            st.lane = 2; // 0,1 = зустрічні; 2,3 = попутні (правосторонній рух)
+            st.carX = 0;
             st.steerCooldown = 0;
-            st.hornCooldown = 0;
-            st.engineTick = 0;
+            st.speed = 7.5;
+            st.speedBoost = 0;
+            st.roadScroll = 0;
+            st.distance = 0;
             st.score = 0;
-            st.nearMisses = 0;
-            st.passengersDelivered = 0;
-            st.currentStreet = 'вул. Степана Бандери';
-            st.streetTimer = 0;
-            st.streets = [
-                'вул. Степана Бандери',
-                'вул. Князів Коріатовичів',
-                'вул. Лесі Українки',
-                'вул. Симона Петлюри',
-                'вул. Грушевського',
-                'вул. Привокзальна'
-            ];
-            st.taxiMsg = 'Правосторонній рух! ◀ ▶ смуги • ↑ газ • H сигнал • збирай монети й пасажирів';
-            st.taxiMsgTimer = 220;
-            st.traffic = [];
-            st.pickups = [];
-            st.pedestrians = [];
-            st.signs = [];
-            st.spawnTimer = 18;
-            st.pickupTimer = 45;
-            st.pedTimer = 35;
-            st.signTimer = 25; // Перший знак з'являється швидко!
+            st.hp = 100;
+            st.maxHp = 100;
+            st.passengers = 0;
+            st.shieldTimer = 0;
+            st.turboTimer = 0;
             st.flashTimer = 0;
-            st.vxKick = 0;
-            st.vyKick = 0;
-            st.quizActive = false;
-            st.quizData = null;
-            st.askedSigns = {};
-            st.signIdx = 0;
-            st.signDefs = [
-                {
-                    id: 'stop',
-                    shape: 'octagon',
-                    label: 'STOP',
-                    title: 'Знак 2.2 «Проїзд без зупинки заборонено» (STOP)',
-                    options: [
-                        { text: 'Обов’язково зупинитися перед стоп-лінією', ok: true },
-                        { text: 'Газуй швидше, поки не помітили', ok: false },
-                        { text: 'Це реклама помідорів біля магазину', ok: false }
-                    ]
-                },
-                {
-                    id: 'speed50',
-                    shape: 'circle_red',
-                    label: '50',
-                    title: 'Знак 3.29 «Обмеження максимальної швидкості 50»',
-                    options: [
-                        { text: 'Їхати не швидше 50 км/год', ok: true },
-                        { text: 'Мінімальна швидкість для бабусь на мопедах', ok: false },
-                        { text: 'Стільки пиріжків можна з’їсти за кермом', ok: false }
-                    ]
-                },
-                {
-                    id: 'pedestrian',
-                    shape: 'triangle_red',
-                    label: 'ПІШ',
-                    title: 'Знак 1.32 «Пішохідний перехід»',
-                    options: [
-                        { text: 'Зменшити швидкість і пропустити пішоходів', ok: true },
-                        { text: 'Місце для змагань з бігу на швидкість', ok: false },
-                        { text: 'Дозвіл сигналити всім підряд', ok: false }
-                    ]
-                },
-                {
-                    id: 'main_road',
-                    shape: 'diamond_yellow',
-                    label: '◆',
-                    title: 'Знак 2.3 «Головна дорога»',
-                    options: [
-                        { text: 'Ти маєш перевагу на перехресті', ok: true },
-                        { text: 'Дорога, де ростуть найголовніші кавуни', ok: false },
-                        { text: 'Можна їхати заднім ходом по зустрічній', ok: false }
-                    ]
-                },
-                {
-                    id: 'no_entry',
-                    shape: 'brick',
-                    label: '—',
-                    title: 'Знак 3.21 «В’їзд заборонено» (Цегла)',
-                    options: [
-                        { text: 'В’їзд у цьому напрямку заборонено', ok: true },
-                        { text: 'Попереду безкоштовна роздача цегли', ok: false },
-                        { text: 'Вхід тільки для червоних машин', ok: false }
-                    ]
-                }
+            st.taxiMsg = '🚕 Кам’янець-Подільський! Об’їжджай блокпости (←/→ або кнопки)';
+            st.taxiMsgTimer = 220;
+            st.mapOpen = false;
+            st.mapCooldown = 0;
+            st.checkpoints = [
+                { name: 'Майдан Відродження', dist: 0, x: 0.22, y: 0.22 },
+                { name: 'Сквер Героїв', dist: 450, x: 0.36, y: 0.34 },
+                { name: 'Вул. Симона Петлюри', dist: 950, x: 0.45, y: 0.48 },
+                { name: 'Вул. Гунська', dist: 1500, x: 0.32, y: 0.66 },
+                { name: 'Пр. Грушевського', dist: 2100, x: 0.72, y: 0.56 },
+                { name: 'Старий замок', dist: 2800, x: 0.54, y: 0.86 }
             ];
-            // 5-поверхівки по обидва боки дороги (вид зверху з антенами, тарілками, тінями)
+            st.streets = [
+                'вул. Князів Коріатовичів',
+                'вул. Симона Петлюри',
+                'вул. Степана Бандери',
+                'вул. Гунська',
+                'просп. Грушевського',
+                'вул. Драй-Хмари'
+            ];
+            st.streetIdx = 0;
             st.buildings = [];
-            for (let i = 0; i < 12; i++) {
-                const side = i % 2 === 0 ? -1 : 1;
+            for (let i = 0; i < 14; i++) {
                 st.buildings.push({
-                    side,
-                    y: Math.floor(i / 2) * 185 - 120,
-                    h: 132 + (i % 3) * 20,
-                    w: 112 + (i % 2) * 18,
-                    color: ['#cbd5e1', '#d6d3d1', '#e2e8f0', '#bfdbfe'][i % 4],
-                    hasAntenna: i % 2 === 0,
-                    hasDish: i % 3 === 0
+                    side: i % 2 === 0 ? -1 : 1,
+                    y: i * 110 - 160,
+                    w: 68 + (i % 3) * 16,
+                    h: 78 + (i % 2) * 20,
+                    color: i % 3 === 0 ? '#64748b' : (i % 3 === 1 ? '#78716c' : '#475569')
                 });
             }
-            // Початкові знаки одразу в кадрі (для миттєвої видимості)
-            st.signs.push({ def: st.signDefs[0], y: H * 0.16, triggered: false });
-            st.signIdx = 1;
+            st.checkpointsEntities = [];
+            st.traffic = [];
+            st.pickups = [];
+            st.spawnBpTimer = 95;
+            st.spawnCarTimer = 65;
+            st.spawnPickupTimer = 150;
+            st.uiButtons = [];
         }
 
-        const playHorn = (vol = 0.28) => {
-            try {
-                const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                if (!AudioCtx) return;
-                if (!st._audioCtx) st._audioCtx = new AudioCtx();
-                const ac = st._audioCtx;
-                if (ac.state === 'suspended') ac.resume();
-                const now = ac.currentTime;
-                const g = ac.createGain();
-                g.gain.setValueAtTime(0.001, now);
-                g.gain.exponentialRampToValueAtTime(Math.max(0.003, Math.min(0.45, vol)), now + 0.02);
-                g.gain.exponentialRampToValueAtTime(0.0008, now + 0.24);
-                const o1 = ac.createOscillator(), o2 = ac.createOscillator();
-                o1.type = 'sawtooth'; o2.type = 'triangle';
-                o1.frequency.setValueAtTime(420, now); o2.frequency.setValueAtTime(525, now);
-                o1.connect(g); o2.connect(g); g.connect(ac.destination);
-                o1.start(now); o2.start(now); o1.stop(now + 0.26); o2.stop(now + 0.26);
-            } catch (e) {}
-        };
-
-        const playEngineHum = (dist, speedRatio) => {
-            try {
-                const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                if (!AudioCtx) return;
-                if (!st._audioCtx) st._audioCtx = new AudioCtx();
-                const ac = st._audioCtx;
-                if (ac.state === 'suspended') ac.resume();
-                const att = Math.max(0, Math.min(1, 1 - dist / 520));
-                if (att <= 0.04) return;
-                const now = ac.currentTime;
-                const g = ac.createGain();
-                g.gain.setValueAtTime(0.0005, now);
-                g.gain.exponentialRampToValueAtTime(0.012 + att * 0.05, now + 0.012);
-                g.gain.exponentialRampToValueAtTime(0.0004, now + 0.09);
-                const osc = ac.createOscillator();
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(72 + speedRatio * 90 + att * 24, now);
-                osc.connect(g); g.connect(ac.destination);
-                osc.start(now); osc.stop(now + 0.1);
-            } catch (e) {}
-        };
-
-        // Спрайт людини (пішохода) вид зверху — голова, плечі, руки, крок
-        const drawPersonTopDown = (px, py, angle, shirtColor, phase) => {
-            ctx.save();
-            ctx.translate(px, py);
-            ctx.rotate(angle);
-            const swing = Math.sin(phase) * 4;
-            // Тінь людини
-            ctx.fillStyle = 'rgba(0,0,0,0.32)';
-            ctx.beginPath();
-            ctx.ellipse(3, 4, 11, 7, 0, 0, Math.PI * 2);
-            ctx.fill();
-            // Ноги (крок)
-            ctx.fillStyle = '#1e293b';
-            ctx.beginPath(); ctx.ellipse(-4, 5 + swing * 0.7, 3.2, 5.2, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.ellipse(4, 5 - swing * 0.7, 3.2, 5.2, 0, 0, Math.PI * 2); ctx.fill();
-            // Плечі / куртка
-            ctx.fillStyle = shirtColor;
-            ctx.beginPath();
-            ctx.ellipse(0, 0, 10.5, 5.8, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = 'rgba(0,0,0,0.35)';
-            ctx.lineWidth = 1.2;
-            ctx.stroke();
-            // Руки
-            ctx.fillStyle = '#f1c27d';
-            ctx.beginPath(); ctx.arc(-9.5, -swing * 0.6, 2.7, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.arc(9.5, swing * 0.6, 2.7, 0, Math.PI * 2); ctx.fill();
-            // Голова
-            ctx.fillStyle = '#3b2414';
-            ctx.beginPath(); ctx.arc(0, 0, 5.2, 0, Math.PI * 2); ctx.fill();
-            ctx.restore();
-        };
-
-        // Малювання правильних дорожніх знаків України
-        const drawRoadSign = (sx, sy, def, scale = 1) => {
-            ctx.save();
-            ctx.translate(sx, sy);
-            ctx.scale(scale, scale);
-            // Стійка
-            ctx.fillStyle = '#475569';
-            ctx.fillRect(-3, 0, 6, 38);
-            ctx.fillStyle = 'rgba(0,0,0,0.28)';
-            ctx.beginPath(); ctx.ellipse(4, 38, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
-
-            if (def.shape === 'octagon') {
-                // STOP (восьмикутник)
-                ctx.fillStyle = '#dc2626';
-                ctx.strokeStyle = '#ffffff';
-                ctx.lineWidth = 3;
-                ctx.beginPath();
-                for (let k = 0; k < 8; k++) {
-                    const a = (Math.PI / 4) * k + Math.PI / 8;
-                    const rx = Math.cos(a) * 22, ry = Math.sin(a) * 22;
-                    if (k === 0) ctx.moveTo(rx, ry); else ctx.lineTo(rx, ry);
-                }
-                ctx.closePath();
-                ctx.fill(); ctx.stroke();
-                ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px Arial'; ctx.textAlign = 'center';
-                ctx.fillText('STOP', 0, 4);
-            } else if (def.shape === 'circle_red') {
-                // Обмеження швидкості 50
-                ctx.fillStyle = '#ffffff';
-                ctx.strokeStyle = '#dc2626';
-                ctx.lineWidth = 5;
-                ctx.beginPath(); ctx.arc(0, 0, 21, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-                ctx.fillStyle = '#0f172a'; ctx.font = 'bold 16px Arial'; ctx.textAlign = 'center';
-                ctx.fillText(def.label, 0, 6);
-            } else if (def.shape === 'triangle_red') {
-                // Пішохідний перехід (трикутник з червоною рамкою)
-                ctx.fillStyle = '#ffffff';
-                ctx.strokeStyle = '#dc2626';
-                ctx.lineWidth = 4.5;
-                ctx.beginPath();
-                ctx.moveTo(0, -22); ctx.lineTo(22, 18); ctx.lineTo(-22, 18);
-                ctx.closePath();
-                ctx.fill(); ctx.stroke();
-                // Чоловічок на знаку
-                ctx.fillStyle = '#0f172a';
-                ctx.beginPath(); ctx.arc(0, -4, 3, 0, Math.PI * 2); ctx.fill();
-                ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.2;
-                ctx.beginPath(); ctx.moveTo(0, -1); ctx.lineTo(0, 8);
-                ctx.moveTo(-5, 3); ctx.lineTo(5, 3);
-                ctx.moveTo(0, 8); ctx.lineTo(-4, 14);
-                ctx.moveTo(0, 8); ctx.lineTo(4, 14);
-                ctx.stroke();
-            } else if (def.shape === 'diamond_yellow') {
-                // Головна дорога (жовтий ромб з білою рамкою)
-                ctx.fillStyle = '#ffffff';
-                ctx.strokeStyle = '#0f172a';
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.moveTo(0, -23); ctx.lineTo(23, 0); ctx.lineTo(0, 23); ctx.lineTo(-23, 0);
-                ctx.closePath();
-                ctx.fill(); ctx.stroke();
-                ctx.fillStyle = '#facc15';
-                ctx.beginPath();
-                ctx.moveTo(0, -15); ctx.lineTo(15, 0); ctx.lineTo(0, 15); ctx.lineTo(-15, 0);
-                ctx.closePath();
-                ctx.fill();
-            } else if (def.shape === 'brick') {
-                // В’їзд заборонено («цегла»)
-                ctx.fillStyle = '#dc2626';
-                ctx.strokeStyle = '#ffffff';
-                ctx.lineWidth = 2.5;
-                ctx.beginPath(); ctx.arc(0, 0, 21, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(-13, -4.5, 26, 9);
+        const getRoadMetrics = (mode) => {
+            if (mode === 1) {
+                // Динамічна камера (ширша дорога з легким перспективним звуженням)
+                const roadW = Math.min(W * 0.76, 760);
+                return { roadW, roadLeft: (W - roadW) / 2, laneW: roadW / 4, taper: 0.14 };
             }
-            ctx.restore();
+            if (mode === 2) {
+                // Оглядова камера (зсунута вліво, щоб праворуч залишалося місце під велику карту)
+                const roadW = Math.min(W * 0.52, 520);
+                return { roadW, roadLeft: W * 0.08, laneW: roadW / 4, taper: 0.0 };
+            }
+            // 0: Класична вид зверху
+            const roadW = Math.min(W * 0.68, 680);
+            return { roadW, roadLeft: (W - roadW) / 2, laneW: roadW / 4, taper: 0.0 };
         };
 
-        // Обробка клавіатури та кліків (квіз по знаках і сигнал)
-        if (!st._v399Bound) {
-            st._v399Bound = true;
-            window.addEventListener('keydown', function(ev) {
-                if (miniGameState !== st || st.lvlIdx !== 10) return;
-                if (st.quizActive) {
-                    if (ev.key === '1' || ev.key === '2' || ev.key === '3') {
-                        const idx = parseInt(ev.key, 10) - 1;
-                        if (st.quizData && st.quizData.options[idx]) {
-                            const chosen = st.quizData.options[idx];
-                            st.quizActive = false;
-                            if (chosen.ok) {
-                                addMiniCoins(st, 50);
-                                st.taxiMsg = '✅ Правильно! Знаєш ПДР! +50 🪙';
-                                playSfx('pickup');
-                            } else {
-                                st.taxiMsg = '😂 Неправильно, але смішно! Тримайся ПДР!';
-                                playHorn(0.22);
-                            }
-                            st.taxiMsgTimer = 130;
-                            st.quizData = null;
+        // Обробка кліку/тапу по кнопках інтерфейсу (вліво, вправо, камера, карта)
+        if (!st.taxiClickBound && cvs) {
+            st.taxiClickBound = true;
+            cvs.addEventListener('pointerdown', (ev) => {
+                if (st.lvlIdx !== 10) return;
+                const rect = cvs.getBoundingClientRect();
+                const sx = (ev.clientX - rect.left) * (cvs.width / Math.max(1, rect.width));
+                const sy = (ev.clientY - rect.top) * (cvs.height / Math.max(1, rect.height));
+                for (const btn of (st.uiButtons || [])) {
+                    if (sx >= btn.x && sx <= btn.x + btn.w && sy >= btn.y && sy <= btn.y + btn.h) {
+                        if (btn.id === 'left') {
+                            st.lane = Math.max(0, st.lane - 1);
+                            st.steerCooldown = 10;
+                        } else if (btn.id === 'right') {
+                            st.lane = Math.min(3, st.lane + 1);
+                            st.steerCooldown = 10;
+                        } else if (btn.id === 'cam') {
+                            st.camMode = (st.camMode + 1) % 3;
+                            const names = ['ЗВЕРХУ', 'ДИНАМІЧНА', 'ОГЛЯДОВА'];
+                            st.taxiMsg = '📷 Камера: ' + names[st.camMode];
+                            st.taxiMsgTimer = 90;
+                        } else if (btn.id === 'map') {
+                            st.mapOpen = !st.mapOpen;
                         }
+                        break;
                     }
-                    return;
-                }
-                if ((ev.code === 'KeyH' || ev.key === 'h' || ev.key === 'H') && st.hornCooldown <= 0) {
-                    st.hornCooldown = 20;
-                    playHorn(0.32);
-                    st.taxiMsg = '📣 Бі-біп! Водії поступаються!';
-                    st.taxiMsgTimer = 60;
-                    for (const c of st.traffic) {
-                        if (c.y < H * 0.72 && c.y > -80 && c.lane === st.lane && c.lane >= 2) {
-                            c.nudge = c.lane === 2 ? 0.55 : -0.55;
-                        }
-                    }
-                }
-            });
-            cvs.addEventListener('pointerdown', function(ev) {
-                if (miniGameState !== st || st.lvlIdx !== 10) return;
-                const r = cvs.getBoundingClientRect();
-                const mx = (ev.clientX - r.left) * (cvs.width / Math.max(1, r.width));
-                const my = (ev.clientY - r.top) * (cvs.height / Math.max(1, r.height));
-                if (st.quizActive && st._quizRects) {
-                    for (let i = 0; i < st._quizRects.length; i++) {
-                        const b = st._quizRects[i];
-                        if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) {
-                            st.quizActive = false;
-                            if (b.ok) {
-                                addMiniCoins(st, 50);
-                                st.taxiMsg = '✅ Правильно! Знаєш ПДР! +50 🪙';
-                                playSfx('pickup');
-                            } else {
-                                st.taxiMsg = '😂 Не зовсім, але весело! Слідкуй за знаками!';
-                                playHorn(0.22);
-                            }
-                            st.taxiMsgTimer = 130;
-                            st.quizData = null;
-                            return;
-                        }
-                    }
-                    return;
-                }
-                const h = st._hornBtnRect;
-                if (h && mx >= h.x && mx <= h.x + h.w && my >= h.y && my <= h.y + h.h && st.hornCooldown <= 0) {
-                    st.hornCooldown = 20;
-                    playHorn(0.32);
                 }
             });
         }
 
-        const paused = !!st.quizActive;
-        const roadW = Math.min(W * 0.72, 720);
-        const roadLeft = (W - roadW) / 2;
-        const laneW = roadW / 4;
+        // Клавіші C / V для перемикання камери, M для карти
+        if (st.camCooldown > 0) st.camCooldown--;
+        if (st.mapCooldown > 0) st.mapCooldown--;
+        if (typeof keys !== 'undefined') {
+            if ((keys.c || keys.v) && st.camCooldown === 0) {
+                st.camMode = (st.camMode + 1) % 3;
+                st.camCooldown = 18;
+            }
+            if (keys.m && st.mapCooldown === 0) {
+                st.mapOpen = !st.mapOpen;
+                st.mapCooldown = 18;
+            }
+        }
 
-        const roadSpeed = paused ? 0 : Math.max(3.2, st.baseSpeed + st.speedBoost + (st.turboTimer > 0 ? 4.5 : 0));
-
+        const paused = !!st.mapOpen;
         if (!paused) {
             if (st.steerCooldown > 0) st.steerCooldown--;
-            if (st.hornCooldown > 0) st.hornCooldown--;
-            if (st.turboTimer > 0) st.turboTimer--;
             if (st.shieldTimer > 0) st.shieldTimer--;
-            if (st.magnetTimer > 0) st.magnetTimer--;
-            if (st.taxiMsgTimer > 0) st.taxiMsgTimer--;
+            if (st.turboTimer > 0) st.turboTimer--;
             if (st.flashTimer > 0) st.flashTimer--;
+            if (st.taxiMsgTimer > 0) st.taxiMsgTimer--;
 
             if ((L || R) && st.steerCooldown === 0) {
                 if (L && st.lane > 0) { st.lane--; st.steerCooldown = 11; }
                 if (R && st.lane < 3) { st.lane++; st.steerCooldown = 11; }
             }
-            if (U) st.speedBoost = Math.min(4.4, st.speedBoost + 0.14);
-            else if (D) st.speedBoost = Math.max(-2.2, st.speedBoost - 0.16);
+            if (U) st.speedBoost = Math.min(4.5, st.speedBoost + 0.18);
+            else if (D) st.speedBoost = Math.max(-2.5, st.speedBoost - 0.2);
             else st.speedBoost *= 0.94;
 
-            if (!L && !R && st.lane < 2 && st.steerCooldown === 0 && Math.random() < 0.012) {
-                st.lane = 2;
-            }
+            const curSpeed = Math.max(4.0, st.speed + st.speedBoost + (st.turboTimer > 0 ? 4.2 : 0));
+            st.distance += curSpeed * 0.35;
+            st.roadScroll = (st.roadScroll + curSpeed * 2.4) % 96;
+            st.streetIdx = Math.floor(st.distance / 480) % st.streets.length;
 
-            st.baseSpeed = Math.min(15.2, st.baseSpeed + 0.0022);
-            st.roadOffset = (st.roadOffset + roadSpeed * 2.2) % 96;
-            st.streetTimer++;
-            if (st.streetTimer % 460 === 0) {
-                st.currentStreet = st.streets[Math.floor(st.streetTimer / 460) % st.streets.length];
-            }
-
-            // Рух 5-поверхівок і дерев
+            // Рух будинків по боках
             if (!Array.isArray(st.buildings)) st.buildings = [];
-            if (!Array.isArray(st.buildings)) st.buildings = [];
-        for (const b of st.buildings) {
-                b.y += roadSpeed * 1.45;
-                if (b.y > H + 120) b.y -= 6 * 185;
+            for (const b of st.buildings) {
+                b.y += curSpeed * 1.35;
+                if (b.y > H + 120) b.y -= 7 * 110;
             }
 
-            // Спавн знаків ПДР (по черзі, щоб усі були показані!)
-            st.signTimer--;
-            if (st.signTimer <= 0) {
-                const def = st.signDefs[st.signIdx % st.signDefs.length];
-                st.signIdx++;
-                st.signs.push({ def, y: -50, triggered: false });
-                st.signTimer = 175 + Math.floor(Math.random() * 90);
-            }
-
-            // Спавн пішоходів (людина вид зверху) на тротуарі
-            st.pedTimer--;
-            if (st.pedTimer <= 0) {
-                const side = Math.random() < 0.5 ? -1 : 1;
-                const colors = ['#2563eb', '#dc2626', '#16a34a', '#9333ea', '#ea580c', '#0284c7'];
-                st.pedestrians.push({
-                    side,
-                    y: -30,
-                    xOff: (Math.random() - 0.5) * 14,
-                    color: colors[Math.floor(Math.random() * colors.length)],
-                    phase: Math.random() * Math.PI * 2,
-                    dir: Math.random() < 0.5 ? 1 : -1
+            // Спавн блокпостів (гарантовано залишається хоча б 1 вільна смуга для об'їзду)
+            st.spawnBpTimer--;
+            if (st.spawnBpTimer <= 0) {
+                const blockedLanes = [];
+                const count = Math.random() < 0.55 ? 2 : 1;
+                const pool = [0, 1, 2, 3];
+                while (blockedLanes.length < count && pool.length > 1) {
+                    const idx = Math.floor(Math.random() * pool.length);
+                    blockedLanes.push(pool.splice(idx, 1)[0]);
+                }
+                st.checkpointsEntities.push({
+                    y: -70,
+                    blocked: blockedLanes,
+                    passed: false,
+                    label: Math.random() < 0.5 ? 'БЛОКПОСТ ЗСУ' : 'КПП КАМ’ЯНЕЦЬ'
                 });
-                st.pedTimer = 38 + Math.floor(Math.random() * 42);
+                st.spawnBpTimer = 145 + Math.floor(Math.random() * 65);
             }
 
-            // Спавн трафіку (правосторонній рух України)
-            st.spawnTimer--;
-            if (st.spawnTimer <= 0) {
+            // Спавн трафіку
+            st.spawnCarTimer--;
+            if (st.spawnCarTimer <= 0) {
                 const lane = Math.floor(Math.random() * 4);
-                const oncoming = lane < 2;
-                const clear = st.traffic.every(c => c.lane !== lane || c.y > 220);
+                const clear = st.traffic.every(c => c.lane !== lane || c.y > 160);
                 if (clear) {
-                    const roll = Math.random();
-                    let sprite = 'car_gold_sedan.png', w = 58, h = 114, mass = 1.0, spd = oncoming ? (roadSpeed + 4.2) : (roadSpeed - 1.5);
-                    if (roll < 0.17) {
-                        sprite = Math.random() < 0.5 ? 'car_bus_yellow.png' : 'car_van_white.png';
-                        w = 78; h = 192; mass = 2.6; spd = oncoming ? (roadSpeed + 2.8) : (roadSpeed - 2.3);
-                    } else if (roll < 0.35) {
-                        sprite = 'car_wagon_blue_red.png';
-                        w = 62; h = 128; mass = 1.2; spd = oncoming ? (roadSpeed + 3.6) : (roadSpeed - 1.8);
-                    } else if (roll < 0.54) {
-                        sprite = 'car_retro_cream.png';
-                        w = 60; h = 122; mass = 1.1; spd = oncoming ? (roadSpeed + 3.9) : (roadSpeed - 1.3);
-                    }
-                    const willTurn = !oncoming && Math.random() < 0.24;
-                    const turnDir = willTurn ? (lane === 2 ? 1 : -1) : 0;
+                    const oncoming = lane < 2;
                     st.traffic.push({
-                        lane, oncoming, xOffset: (lane - 1.5) * laneW, y: -h - 20, w, h, mass, sprite, spd, turnDir, turned: false, nearScored: false, nudge: 0
+                        lane,
+                        y: -90,
+                        speed: oncoming ? curSpeed * 0.45 : -curSpeed * 0.22,
+                        color: oncoming ? '#dc2626' : '#2563eb'
                     });
                 }
-                st.spawnTimer = Math.max(20, 44 - st.baseSpeed * 1.4) + Math.floor(Math.random() * 20);
+                st.spawnCarTimer = 55 + Math.floor(Math.random() * 45);
             }
 
-            // Бонуси
-            st.pickupTimer--;
-            if (st.pickupTimer <= 0) {
-                const lane = Math.random() < 0.72 ? (2 + Math.floor(Math.random() * 2)) : Math.floor(Math.random() * 4);
-                const r = Math.random();
-                const type = r < 0.55 ? 'coin' : (r < 0.72 ? 'passenger' : (r < 0.85 ? 'turbo' : (r < 0.94 ? 'shield' : 'magnet')));
-                st.pickups.push({ lane, y: -40, type });
-                st.pickupTimer = 60 + Math.floor(Math.random() * 45);
+            // Спавн бонусів
+            st.spawnPickupTimer--;
+            if (st.spawnPickupTimer <= 0) {
+                const lane = Math.floor(Math.random() * 4);
+                const kind = Math.random() < 0.45 ? 'pass' : (Math.random() < 0.7 ? 'shield' : 'turbo');
+                st.pickups.push({ lane, y: -50, kind });
+                st.spawnPickupTimer = 140 + Math.floor(Math.random() * 90);
             }
-        }
 
-        const targetOffset = (st.lane - 1.5) * laneW + (st.lane === 3 ? 4 : 0);
-        st.laneX += (targetOffset - st.laneX) * 0.24 + st.vxKick;
-        st.vxKick *= 0.82;
-        st.vyKick *= 0.82;
-        const heroW = 60, heroH = 124;
-        const heroX = W / 2 + st.laneX;
-        const heroY = H * 0.77 + st.vyKick;
-
-        const blinkOn = Math.floor(performance.now() / 190) % 2 === 0;
-        let closestDist = 9999;
-
-        if (!paused) {
-            // Знаки ПДР: гарантоване питання при першій появі
-            for (let i = st.signs.length - 1; i >= 0; i--) {
-                const sg = st.signs[i];
-                sg.y += roadSpeed * 1.35;
-                if (!sg.triggered && sg.y > H * 0.28 && !st.askedSigns[sg.def.id]) {
-                    sg.triggered = true;
-                    st.askedSigns[sg.def.id] = true;
-                    const shuffled = [...sg.def.options].sort(() => Math.random() - 0.5);
-                    st.quizData = { def: sg.def, options: shuffled };
-                    st.quizActive = true;
+            // Оновлення блокпостів і колізії
+            const carY = H - 125;
+            for (let i = st.checkpointsEntities.length - 1; i >= 0; i--) {
+                const bp = st.checkpointsEntities[i];
+                bp.y += curSpeed * 1.1;
+                if (!bp.passed && Math.abs(bp.y - carY) < 34) {
+                    if (bp.blocked.includes(st.lane)) {
+                        bp.passed = true;
+                        if (st.shieldTimer > 0) {
+                            st.shieldTimer = 0;
+                            st.taxiMsg = '🛡️ Щит витримав удар блокпоста!';
+                            st.taxiMsgTimer = 95;
+                        } else {
+                            st.hp = Math.max(0, st.hp - 22);
+                            st.flashTimer = 14;
+                            st.taxiMsg = '🚧 Удар об блокпост! -22 HP';
+                            st.taxiMsgTimer = 95;
+                        }
+                    }
                 }
-                if (sg.y > H + 90) st.signs.splice(i, 1);
+                if (!bp.passed && bp.y > carY + 45) {
+                    bp.passed = true;
+                    st.score += 50;
+                }
+                if (bp.y > H + 120) st.checkpointsEntities.splice(i, 1);
             }
 
-            // Пішоходи
-            for (let i = st.pedestrians.length - 1; i >= 0; i--) {
-                const ped = st.pedestrians[i];
-                ped.y += roadSpeed * 1.45 + ped.dir * 0.45;
-                ped.phase += 0.16;
-                if (ped.y > H + 50) st.pedestrians.splice(i, 1);
-            }
-
-            // Трафік + фізичні колайдери
+            // Оновлення трафіку
             for (let i = st.traffic.length - 1; i >= 0; i--) {
                 const c = st.traffic[i];
-                c.y += c.spd;
-                if (c.nudge) { c.xOffset += c.nudge * 3.4; c.nudge *= 0.84; }
-                if (c.turnDir !== 0 && !c.turned && c.y > 260 && c.y < 360) {
-                    const nextLane = c.lane + c.turnDir;
-                    if (nextLane >= 2 && nextLane <= 3) {
-                        const blocked = st.traffic.some(o => o !== c && o.lane === nextLane && Math.abs(o.y - c.y) < 185);
-                        if (!blocked) { c.lane = nextLane; c.turned = true; }
-                    }
-                }
-                const tx = (c.lane - 1.5) * laneW;
-                c.xOffset += (tx - c.xOffset) * 0.16;
-                const cx = W / 2 + c.xOffset;
-
-                const dist = Math.hypot(cx - heroX, c.y - heroY);
-                if (dist < closestDist) closestDist = dist;
-
-                if (!c.nearScored && c.y > heroY + c.h * 0.45 && Math.abs(cx - heroX) < laneW * 1.12) {
-                    c.nearScored = true;
-                    st.nearMisses++;
-                    addMiniCoins(st, 15);
-                    st.taxiMsg = '⚡ Розходження! +15 🪙';
-                    st.taxiMsgTimer = 50;
-                }
-
-                const dx = Math.abs(cx - heroX);
-                const dy = Math.abs(c.y - heroY);
-                if (dx < (c.w * 0.46 + heroW * 0.46) && dy < (c.h * 0.46 + heroH * 0.46)) {
+                c.y += curSpeed * 1.05 + c.speed;
+                if (c.lane === st.lane && Math.abs(c.y - carY) < 52) {
+                    st.traffic.splice(i, 1);
                     if (st.shieldTimer > 0) {
-                        st.shieldTimer = 0; st.flashTimer = 14;
-                        st.taxiMsg = '🛡️ Щит відбив удар!'; st.taxiMsgTimer = 85;
-                        playHorn(0.25); st.traffic.splice(i, 1); continue;
+                        st.shieldTimer = 0;
+                        st.taxiMsg = '🛡️ Щит відбив зіткнення!';
+                        st.taxiMsgTimer = 85;
                     } else {
-                        const pushDir = heroX < cx ? -1 : 1;
-                        st.vxKick = pushDir * (7.5 * c.mass);
-                        st.vyKick = 12 * Math.min(2, c.mass);
-                        st.baseSpeed = Math.max(5.2, st.baseSpeed * (c.mass > 1.8 ? 0.55 : 0.74));
-                        const penalty = c.mass > 1.8 ? 60 : 35;
-                        st.coins = Math.max(0, st.coins - penalty);
-                        st.flashTimer = 18;
-                        st.taxiMsg = c.mass > 1.8 ? `🚛 Потужний удар вантажівки! -${penalty} 🪙` : `💥 Зіткнення! -${penalty} 🪙`;
-                        st.taxiMsgTimer = 95;
-                        playHorn(0.38); st.traffic.splice(i, 1); continue;
+                        st.hp = Math.max(0, st.hp - 15);
+                        st.flashTimer = 12;
+                        st.taxiMsg = '💥 ДТП! -15 HP';
+                        st.taxiMsgTimer = 85;
                     }
+                    continue;
                 }
-                if (c.y > H + 260) st.traffic.splice(i, 1);
+                if (c.y > H + 140 || c.y < -220) st.traffic.splice(i, 1);
             }
 
-            // Бонуси
+            // Оновлення бонусів
             for (let i = st.pickups.length - 1; i >= 0; i--) {
                 const p = st.pickups[i];
-                p.y += roadSpeed * 0.92;
-                let px = roadLeft + (p.lane + 0.5) * laneW;
-                if (st.magnetTimer > 0 && p.type === 'coin') {
-                    px += (heroX - px) * 0.24; p.y += (heroY - p.y) * 0.14;
+                p.y += curSpeed * 1.05;
+                if (p.lane === st.lane && Math.abs(p.y - carY) < 44) {
+                    if (p.kind === 'pass') { st.passengers++; st.score += 100; st.taxiMsg = '🚕 Пасажира підібрано! +100'; }
+                    else if (p.kind === 'shield') { st.shieldTimer = 360; st.taxiMsg = '🛡️ Щит активовано!'; }
+                    else { st.turboTimer = 220; st.taxiMsg = '🚀 ТУРБО!'; }
+                    st.taxiMsgTimer = 90;
+                    st.pickups.splice(i, 1);
+                    continue;
                 }
-                if (Math.abs(px - heroX) < 48 && Math.abs(p.y - heroY) < 66) {
-                    playSfx('pickup');
-                    if (p.type === 'coin') addMiniCoins(st, 25);
-                    else if (p.type === 'passenger') {
-                        st.passengersDelivered++; addMiniCoins(st, 100);
-                        st.taxiMsg = '🚕 Пасажира доставлено! +100 🪙'; st.taxiMsgTimer = 100;
-                    } else if (p.type === 'turbo') {
-                        st.turboTimer = 180; st.taxiMsg = '🚀 ТУРБО!'; st.taxiMsgTimer = 85;
-                    } else if (p.type === 'shield') {
-                        st.shieldTimer = 420; st.taxiMsg = '🛡️ ЩИТ!'; st.taxiMsgTimer = 85;
-                    } else if (p.type === 'magnet') {
-                        st.magnetTimer = 360; st.taxiMsg = '🧲 МАГНІТ!'; st.taxiMsgTimer = 85;
-                    }
-                    st.pickups.splice(i, 1); continue;
-                }
-                if (p.y > H + 80) st.pickups.splice(i, 1);
+                if (p.y > H + 100) st.pickups.splice(i, 1);
             }
 
-            st.engineTick++;
-            if (st.engineTick % 7 === 0) {
-                playEngineHum(0, Math.min(1, roadSpeed / 15.2));
-                if (closestDist < 520) playEngineHum(closestDist, 0.65);
+            if (st.hp <= 0) {
+                st.hp = st.maxHp;
+                st.distance = 0;
+                st.taxiMsg = '🔄 Таксі евакуйовано — новий заїзд!';
+                st.taxiMsgTimer = 140;
             }
         }
 
-        // === МАЛЮВАННЯ ===
-        ctx.fillStyle = '#1b4332';
+        // === РЕНДЕР ДОРІГ ТА МІСТА ===
+        const rm = getRoadMetrics(st.camMode);
+        const { roadW, roadLeft, laneW, taper } = rm;
+
+        // Зелений фон Кам'янця
+        ctx.fillStyle = '#1f3b28';
         ctx.fillRect(0, 0, W, H);
 
-        // Тротуари вздовж дороги
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillRect(roadLeft - 42, 0, 42, H);
-        ctx.fillRect(roadLeft + roadW, 0, 42, H);
-
-        // 5-поверхівки (вид зверху з тінями та антенами) гарантовано у кадрі по боках
+        // Будинки по боках дороги
         for (const b of st.buildings) {
-            const bx = b.side < 0 ? Math.max(8, roadLeft - b.w - 48) : Math.min(W - b.w - 8, roadLeft + roadW + 48);
-            ctx.fillStyle = 'rgba(0,0,0,0.36)';
-            ctx.fillRect(bx + 12, b.y + 12, b.w, b.h);
+            const bx = b.side < 0 ? Math.max(6, roadLeft - b.w - 18) : Math.min(W - b.w - 6, roadLeft + roadW + 18);
+            if (st.camMode === 2 && b.side > 0 && bx + b.w > roadLeft + roadW + 12) continue;
+            ctx.fillStyle = 'rgba(0,0,0,0.35)';
+            ctx.fillRect(bx + 6, b.y + 6, b.w, b.h);
             ctx.fillStyle = b.color;
             ctx.fillRect(bx, b.y, b.w, b.h);
-            ctx.strokeStyle = '#475569'; ctx.lineWidth = 3;
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1.5;
             ctx.strokeRect(bx, b.y, b.w, b.h);
-            ctx.fillStyle = '#64748b';
-            ctx.fillRect(bx + 10, b.y + 12, b.w - 20, 14);
-            ctx.fillRect(bx + 10, b.y + b.h - 26, b.w - 20, 14);
-            if (b.hasAntenna) {
-                ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.moveTo(bx + b.w * 0.35, b.y + b.h * 0.5);
-                ctx.lineTo(bx + b.w * 0.35 + 18, b.y + b.h * 0.5 - 18);
-                ctx.moveTo(bx + b.w * 0.35 + 4, b.y + b.h * 0.5 - 14);
-                ctx.lineTo(bx + b.w * 0.35 + 18, b.y + b.h * 0.5 - 4);
-                ctx.stroke();
-            }
-            if (b.hasDish) {
-                ctx.fillStyle = '#f8fafc';
-                ctx.beginPath(); ctx.arc(bx + b.w * 0.74, b.y + b.h * 0.52, 8, 0, Math.PI * 2); ctx.fill();
-                ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.5; ctx.stroke();
-            }
-            // Дерева біля тротуару з тінню
-            const tx = b.side < 0 ? (roadLeft - 52) : (roadLeft + roadW + 52);
-            ctx.fillStyle = 'rgba(0,0,0,0.28)';
-            ctx.beginPath(); ctx.arc(tx + 5, b.y + 52, 16, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#2d6a4f';
-            ctx.beginPath(); ctx.arc(tx, b.y + 47, 16, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#40916c';
-            ctx.beginPath(); ctx.arc(tx - 4, b.y + 43, 9, 0, Math.PI * 2); ctx.fill();
         }
 
-        // Полотно дороги (4 смуги)
-        ctx.fillStyle = '#252f3c';
-        ctx.fillRect(roadLeft, 0, roadW, H);
-        ctx.fillStyle = '#e2e8f0';
-        ctx.fillRect(roadLeft - 5, 0, 5, H);
-        ctx.fillRect(roadLeft + roadW, 0, 5, H);
+        // Тротуари
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(roadLeft - 16, 0, 16, H);
+        ctx.fillRect(roadLeft + roadW, 0, 16, H);
 
-        // Подвійна суцільна по центру
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(roadLeft + 2 * laneW - 4, 0, 3, H);
-        ctx.fillRect(roadLeft + 2 * laneW + 1, 0, 3, H);
+        // Асфальт дороги (з легким перспективним звуженням у режимі 1)
+        if (taper > 0) {
+            const topInset = roadW * taper;
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.moveTo(roadLeft + topInset, 0);
+            ctx.lineTo(roadLeft + roadW - topInset, 0);
+            ctx.lineTo(roadLeft + roadW, H);
+            ctx.lineTo(roadLeft, H);
+            ctx.closePath();
+            ctx.fill();
+        } else {
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(roadLeft, 0, roadW, H);
+        }
 
-        ctx.strokeStyle = '#cbd5e1';
-        ctx.lineWidth = 3;
-        ctx.setLineDash([30, 30]);
-        for (const l of [1, 3]) {
+        // Розмітка смуг
+        for (let l = 1; l < 4; l++) {
             const lx = roadLeft + l * laneW;
-            ctx.beginPath(); ctx.moveTo(lx, -96 + st.roadOffset); ctx.lineTo(lx, H + 96); ctx.stroke();
+            ctx.strokeStyle = l === 2 ? '#facc15' : 'rgba(255,255,255,0.55)';
+            ctx.lineWidth = l === 2 ? 4 : 2;
+            ctx.setLineDash(l === 2 ? [] : [24, 24]);
+            ctx.lineDashOffset = -st.roadScroll;
+            ctx.beginPath();
+            ctx.moveTo(lx, 0);
+            ctx.lineTo(lx, H);
+            ctx.stroke();
         }
         ctx.setLineDash([]);
 
-        // Пішоходи (людина вид зверху замість кружочків)
-        for (const ped of st.pedestrians) {
-            const px = ped.side < 0 ? (roadLeft - 21 + ped.xOff) : (roadLeft + roadW + 21 + ped.xOff);
-            drawPersonTopDown(px, ped.y, ped.dir > 0 ? 0 : Math.PI, ped.color, ped.phase);
+        // Блокпости
+        for (const bp of st.checkpointsEntities) {
+            for (const lane of bp.blocked) {
+                const bx = roadLeft + lane * laneW + 6;
+                const bw = laneW - 12;
+                ctx.fillStyle = '#ef4444';
+                ctx.fillRect(bx, bp.y - 16, bw, 32);
+                ctx.fillStyle = '#fef08a';
+                ctx.fillRect(bx + 4, bp.y - 10, bw - 8, 8);
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 11px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('БЛОКПОСТ', bx + bw / 2, bp.y + 10);
+            }
         }
 
-        // Дорожні знаки на правому узбіччі (добре видимі)
-        for (const sg of st.signs) {
-            const sx = roadLeft + roadW + 24;
-            drawRoadSign(sx, sg.y, sg.def, 1.0);
+        // Трафік
+        for (const c of st.traffic) {
+            const cx = roadLeft + c.lane * laneW + laneW * 0.18;
+            const cw = laneW * 0.64;
+            ctx.fillStyle = c.color;
+            ctx.fillRect(cx, c.y - 42, cw, 84);
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(cx + 6, c.y - 24, cw - 12, 20);
         }
 
         // Бонуси
         for (const p of st.pickups) {
-            const px = roadLeft + (p.lane + 0.5) * laneW;
-            ctx.save();
-            ctx.translate(px, p.y);
-            ctx.font = 'bold 26px Arial'; ctx.textAlign = 'center';
-            const icon = p.type === 'coin' ? '🪙' : (p.type === 'passenger' ? '🧍' : (p.type === 'turbo' ? '🚀' : (p.type === 'shield' ? '🛡️' : '🧲')));
-            if (p.type === 'passenger') {
-                drawPersonTopDown(0, 0, Math.PI / 2, '#facc15', performance.now() / 160);
-            } else {
-                ctx.fillText(icon, 0, 9);
-            }
-            ctx.restore();
+            const px = roadLeft + p.lane * laneW + laneW / 2;
+            ctx.fillStyle = p.kind === 'pass' ? '#facc15' : (p.kind === 'shield' ? '#38bdf8' : '#fb923c');
+            ctx.beginPath();
+            ctx.arc(px, p.y, 16, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 13px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(p.kind === 'pass' ? '🚕' : (p.kind === 'shield' ? '🛡' : '⚡'), px, p.y + 5);
         }
 
-        // Трафік з тінями
-        for (const c of st.traffic) {
-            const cx = W / 2 + c.xOffset;
-            const sp = V394_CAR_SPRITES[c.sprite];
-            ctx.save();
-            ctx.translate(cx, c.y);
-            if (c.oncoming) ctx.rotate(Math.PI);
-            ctx.fillStyle = 'rgba(0,0,0,0.38)';
-            ctx.beginPath(); ctx.ellipse(6, 7, c.w * 0.48, c.h * 0.47, 0, 0, Math.PI * 2); ctx.fill();
-            if (sp && sp.complete && sp.naturalWidth > 0) ctx.drawImage(sp, -c.w / 2, -c.h / 2, c.w, c.h);
-            else { ctx.fillStyle = '#eab308'; ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h); }
-            if (c.turnDir !== 0 && !c.turned && blinkOn) {
-                ctx.fillStyle = '#fb923c';
-                const bx = c.turnDir < 0 ? -c.w * 0.45 : c.w * 0.25;
-                ctx.fillRect(bx, -c.h * 0.36, c.w * 0.2, 11);
-                ctx.fillRect(bx, c.h * 0.26, c.w * 0.2, 11);
-            }
-            ctx.restore();
-        }
+        // Гравець (Таксі)
+        const targetX = roadLeft + st.lane * laneW + laneW / 2;
+        st.carX = st.carX ? st.carX + (targetX - st.carX) * 0.28 : targetX;
+        const carY = H - 125;
+        const carW = Math.min(58, laneW * 0.68);
+        const carH = 96;
 
-        // Герой — синє Пежо з тінню
-        const heroCar = V394_CAR_SPRITES['car_peugeot_blue.png'];
         ctx.save();
-        ctx.translate(heroX, heroY);
-        ctx.rotate((targetOffset - st.laneX) * 0.0022);
-        ctx.fillStyle = 'rgba(0,0,0,0.42)';
-        ctx.beginPath(); ctx.ellipse(7, 8, heroW * 0.5, heroH * 0.48, 0, 0, Math.PI * 2); ctx.fill();
-        if (heroCar && heroCar.complete && heroCar.naturalWidth > 0) ctx.drawImage(heroCar, -heroW / 2, -heroH / 2, heroW, heroH);
-        else { ctx.fillStyle = '#2563eb'; ctx.fillRect(-heroW / 2, -heroH / 2, heroW, heroH); }
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(st.carX - carW / 2, carY - carH / 2, carW, carH);
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(st.carX - carW / 2, carY - carH / 2, carW, carH);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(st.carX - carW * 0.36, carY - carH * 0.25, carW * 0.72, 22);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(st.carX - 14, carY - 8, 28, 12);
         if (st.shieldTimer > 0) {
-            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4;
-            ctx.beginPath(); ctx.ellipse(0, 0, heroW * 0.72, heroH * 0.62, 0, 0, Math.PI * 2); ctx.stroke();
-        }
-        if (Math.abs(targetOffset - st.laneX) > 9 && blinkOn) {
-            ctx.fillStyle = '#fb923c';
-            const bx = targetOffset < st.laneX ? -heroW * 0.46 : heroW * 0.26;
-            ctx.fillRect(bx, -heroH * 0.34, heroW * 0.2, 10);
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(st.carX, carY, carH * 0.62, 0, Math.PI * 2);
+            ctx.stroke();
         }
         ctx.restore();
 
         if (st.flashTimer > 0) {
-            ctx.fillStyle = 'rgba(239, 68, 68, 0.28)';
+            ctx.fillStyle = 'rgba(239,68,68,0.28)';
             ctx.fillRect(0, 0, W, H);
         }
 
-        // HUD
-        ctx.fillStyle = 'rgba(10, 15, 28, 0.78)';
-        ctx.fillRect(14, 14, 510, 68);
-        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.strokeRect(14, 14, 510, 68);
-        ctx.fillStyle = '#93c5fd'; ctx.font = 'bold 16px Arial';
-        ctx.fillText(`🚙 ${st.currentStreet} • ${(roadSpeed * 12).toFixed(0)} км/год`, 26, 39);
-        ctx.fillStyle = '#fff'; ctx.font = 'bold 15px Arial';
-        ctx.fillText(`Пасажирів: ${st.passengersDelivered} | Розходжень: ${st.nearMisses} | 🪙 ${st.coins}`, 26, 66);
+        // === ВЕЛИКА КАРТА КАМ'ЯНЦЯ-ПОДІЛЬСЬКОГО ===
+        const drawCityMap = (mx, my, mw, mh, isModal) => {
+            ctx.save();
+            ctx.fillStyle = isModal ? 'rgba(15,23,42,0.96)' : 'rgba(15,23,42,0.88)';
+            ctx.fillRect(mx, my, mw, mh);
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = isModal ? 3 : 2;
+            ctx.strokeRect(mx, my, mw, mh);
 
-        const hornBtnW = 152, hornBtnH = 46, hornBtnX = W - hornBtnW - 18, hornBtnY = 18;
-        st._hornBtnRect = { x: hornBtnX, y: hornBtnY, w: hornBtnW, h: hornBtnH };
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)'; ctx.fillRect(hornBtnX, hornBtnY, hornBtnW, hornBtnH);
-        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.5; ctx.strokeRect(hornBtnX, hornBtnY, hornBtnW, hornBtnH);
-        ctx.fillStyle = '#fde047'; ctx.font = 'bold 15px Arial'; ctx.textAlign = 'center';
-        ctx.fillText('📣 СИГНАЛ (H)', hornBtnX + hornBtnW / 2, hornBtnY + 30);
-        ctx.textAlign = 'left';
-
-        // Квіз по дорожньому знаку (показує сам знак + 3 варіанти відповіді)
-        if (st.quizActive && st.quizData) {
-            ctx.fillStyle = 'rgba(2, 6, 23, 0.76)';
-            ctx.fillRect(0, 0, W, H);
-            const bw = Math.min(560, W - 36), bh = 320;
-            const bx = (W - bw) / 2, by = (H - bh) / 2;
-            ctx.fillStyle = '#fbf1d6';
-            ctx.fillRect(bx, by, bw, bh);
-            ctx.strokeStyle = '#b45309'; ctx.lineWidth = 4; ctx.strokeRect(bx, by, bw, bh);
-            drawRoadSign(bx + bw / 2, by + 42, st.quizData.def, 1.35);
-            ctx.fillStyle = '#1e293b'; ctx.font = 'bold 17px Arial'; ctx.textAlign = 'center';
-            ctx.fillText('Чи знаєш ти цей знак?', W / 2, by + 98);
-            ctx.fillStyle = '#b91c1c'; ctx.font = 'bold 14px Arial';
-            ctx.fillText(st.quizData.def.title, W / 2, by + 120);
-            st._quizRects = [];
-            for (let i = 0; i < st.quizData.options.length; i++) {
-                const opt = st.quizData.options[i];
-                const ox = bx + 26, oy = by + 136 + i * 56, ow = bw - 52, oh = 44;
-                st._quizRects.push({ x: ox, y: oy, w: ow, h: oh, ok: opt.ok });
-                ctx.fillStyle = '#1e293b'; ctx.fillRect(ox, oy, ow, oh);
-                ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2; ctx.strokeRect(ox, oy, ow, oh);
-                ctx.fillStyle = '#fff'; ctx.font = 'bold 14px Arial'; ctx.textAlign = 'left';
-                ctx.fillText(`${i + 1}. ${opt.text}`, ox + 14, oy + 27);
+            // Сітка вулиць Кам'янця
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = isModal ? 3 : 1.5;
+            const hRoads = [0.22, 0.48, 0.66, 0.86];
+            const vRoads = [0.22, 0.45, 0.72];
+            for (const r of hRoads) {
+                ctx.beginPath(); ctx.moveTo(mx + 8, my + mh * r); ctx.lineTo(mx + mw - 8, my + mh * r); ctx.stroke();
             }
-            ctx.textAlign = 'left';
-        }
-
-        if (st.taxiMsgTimer > 0 && st.taxiMsg) {
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
-            ctx.fillRect(W / 2 - 260, H - 64, 520, 36);
-            ctx.fillStyle = '#fde047'; ctx.font = 'bold 15px Arial'; ctx.textAlign = 'center';
-            ctx.fillText(st.taxiMsg, W / 2, H - 40);
-            ctx.textAlign = 'left';
-        }
-    } else if (st.lvlIdx === 11) {
-        for (const ho of st.hiddenObjs) {
-            if (!ho.found && Math.hypot(st.aimX - ho.x, st.aimY - ho.y) < (ho.r || 50)) {
-                ho.found = true; ho.foundAnim = 36;
-                    if (st.hiddenObjs && st.hiddenObjs.length > 0 && st.hiddenObjs.every(o => o.found) && !st._ending) {
-                        st._ending = true;
-                        setTimeout(() => { if (miniGameState === st) showMiniGameEndOverlay(st, 'Усі предмети знайдено!'); }, 450);
-                    }
-                addMiniCoins(st, 4);
-                playSfx('pickup');
-                break;
+            for (const r of vRoads) {
+                ctx.beginPath(); ctx.moveTo(mx + mw * r, my + 8); ctx.lineTo(mx + mw * r, my + mh - 8); ctx.stroke();
             }
-        }
-    }
-}
 
-function drawCossackEggCatcher(ctx, W, H, st) {
-    if (typeof elektronikaGadgetImg === 'undefined') {
-        window.elektronikaGadgetImg = new Image();
-        window.elektronikaGadgetImg.src = 'gadget_cossack_egg.png';
-    }
-    if (typeof kozakSlotImgs === 'undefined') {
-        window.kozakSlotImgs = [
-            'kozak_slot0_up_left.png',
-            'kozak_slot1_down_left.png',
-            'kozak_slot2_up_right.png',
-            'kozak_slot3_down_right.png'
-        ].map(src => {
-            const im = new Image();
-            im.src = src;
-            return im;
-        });
-    }
-
-    const bgImg = window.elektronikaGadgetImg;
-    const slotImgs = window.kozakSlotImgs;
-
-    // 1. Спрайт гаджета у точних пропорціях на весь екран без зайвих написів
-    if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
-        ctx.drawImage(bgImg, 0, 0, W, H);
-    } else {
-        ctx.fillStyle = '#ececec';
-        ctx.fillRect(0, 0, W, H);
-    }
-
-    // 2. 4 жолоби точно по червоних схилах усередині екрана гаджета (591x266):
-    // slot 0 = верх-ліво (↖), slot 1 = низ-ліво (↙ червоний схил), slot 2 = верх-право (↗), slot 3 = низ-право (↘ червоний схил)
-    const chutes = [
-        { slot: 0, x1: W * 0.295, y1: H * 0.415, x2: W * 0.372, y2: H * 0.495, catchX: W * 0.382, catchY: H * 0.505 },
-        { slot: 1, x1: W * 0.296, y1: H * 0.555, x2: W * 0.374, y2: H * 0.642, catchX: W * 0.382, catchY: H * 0.645 },
-        { slot: 2, x1: W * 0.745, y1: H * 0.415, x2: W * 0.668, y2: H * 0.495, catchX: W * 0.658, catchY: H * 0.505 },
-        { slot: 3, x1: W * 0.744, y1: H * 0.555, x2: W * 0.666, y2: H * 0.642, catchX: W * 0.658, catchY: H * 0.645 }
-    ];
-
-    // 3. Цільний спрайт козака без розрізання тіла у кожній з 4 позицій
-    const slotPlacements = [
-        { x: W * 0.355, y: H * 0.455, w: W * 0.145, h: H * 0.285 },
-        { x: W * 0.360, y: H * 0.545, w: W * 0.135, h: H * 0.255 },
-        { x: W * 0.500, y: H * 0.455, w: W * 0.145, h: H * 0.285 },
-        { x: W * 0.505, y: H * 0.545, w: W * 0.135, h: H * 0.255 }
-    ];
-
-    if (typeof st.catchBounce === 'undefined') st.catchBounce = 0;
-    if (st.catchBounce > 0) st.catchBounce = Math.max(0, st.catchBounce - 0.15);
-
-    const activeSlot = Math.max(0, Math.min(3, st.cossackSlot || 0));
-    const activeImg = slotImgs[activeSlot];
-    const pos = slotPlacements[activeSlot];
-    const bounceY = -Math.sin(st.catchBounce * Math.PI) * (H * 0.016);
-
-    if (activeImg && activeImg.complete && activeImg.naturalWidth > 0) {
-        ctx.drawImage(activeImg, pos.x, pos.y + bounceY, pos.w, pos.h);
-    }
-
-    // 4. Кочення яєць точно по червоному схилу жолоба (без просідання нижче лінії)
-    st.spawnTimer++;
-    const spawnInterval = Math.max(28, 54 - Math.floor(st.eggsCaught / 5));
-    if (st.spawnTimer % spawnInterval === 0) {
-        const slot = Math.floor(Math.random() * 4);
-        st.eggs.push({ slot, t: 0, speed: 0.015 + Math.min(0.015, st.eggsCaught * 0.0005) });
-    }
-
-    for (let i = st.eggs.length - 1; i >= 0; i--) {
-        const eg = st.eggs[i];
-        const ch = chutes[eg.slot];
-        eg.t += eg.speed;
-        const clampedT = Math.min(1, eg.t);
-        const eggRy = H * 0.022;
-        const ex = ch.x1 + (ch.x2 - ch.x1) * clampedT;
-        const ey = (ch.y1 + (ch.y2 - ch.y1) * clampedT) - eggRy * 0.78;
-
-        ctx.save();
-        ctx.translate(ex, ey);
-        ctx.rotate(eg.t * 6 * (eg.slot < 2 ? 1 : -1));
-        ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = '#141414';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, W * 0.011, eggRy, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
-
-        if (eg.t >= 1) {
-            if (activeSlot === eg.slot) {
-                st.eggsCaught += 1;
-                st.catchBounce = 1.0;
-                addMiniCoins(st, 1);
-                playSfx('pickup');
-            } else {
-                st.missed += 1;
-                st.coins = Math.max(0, st.coins - 1);
-                st.score = Math.max(0, st.score - 1);
-                playSfx('enemy_hit');
-                ctx.fillStyle = '#141414';
-                ctx.beginPath();
-                ctx.ellipse(ch.catchX, H * 0.815, W * 0.022, H * 0.011, 0, 0, Math.PI * 2);
-                ctx.fill();
-                if (st.missed >= 3 && !st._ending) {
-                    st._ending = true;
-                    st.eggs.splice(i, 1);
-                    showMiniGameEndOverlay(st, 'Розбито 3 яйця!');
-                    return;
+            // Точки маршруту
+            const progress = (st.distance % 3000) / 3000;
+            for (let i = 0; i < st.checkpoints.length; i++) {
+                const cp = st.checkpoints[i];
+                const px = mx + mw * cp.x;
+                const py = my + mh * cp.y;
+                ctx.fillStyle = '#38bdf8';
+                ctx.beginPath(); ctx.arc(px, py, isModal ? 6 : 4, 0, Math.PI * 2); ctx.fill();
+                if (isModal) {
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.font = '12px sans-serif';
+                    ctx.textAlign = 'left';
+                    ctx.fillText(cp.name, px + 9, py + 4);
                 }
             }
-            st.eggs.splice(i, 1);
+
+            // Поточна позиція таксі
+            const idx = Math.min(st.checkpoints.length - 1, Math.floor(progress * st.checkpoints.length));
+            const curCp = st.checkpoints[idx];
+            const tx = mx + mw * curCp.x;
+            const ty = my + mh * curCp.y;
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath(); ctx.arc(tx, ty, isModal ? 9 : 6, 0, Math.PI * 2); ctx.fill();
+
+            ctx.fillStyle = '#facc15';
+            ctx.font = isModal ? 'bold 16px sans-serif' : 'bold 12px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText("КАРТА КАМ'ЯНЦЯ-ПОДІЛЬСЬКОГО", mx + 10, my + 20);
+            ctx.restore();
+        };
+
+        if (st.camMode === 2 && !st.mapOpen) {
+            drawCityMap(W * 0.63, 62, W * 0.34, H - 155, false);
         }
-    }
-}
 
-function stepMiniGame(ts) {
-    if (!miniGameState) return;
-    const st = miniGameState;
-    const dt = Math.min(0.05, (ts - st.lastTs) / 1000);
-    st.lastTs = ts;
-    st.timeLeft -= dt;
-    if (st.actionCooldown > 0) st.actionCooldown--;
-    if (st.moveCooldown > 0) st.moveCooldown--;
+        // === HUD ТА КНОПКИ КЕРУВАННЯ ===
+        ctx.fillStyle = 'rgba(15,23,42,0.82)';
+        ctx.fillRect(12, 10, W - 24, 44);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.textAlign = 'left';
+        const camLabels = ['Зверху', 'Динамічна', 'Оглядова'];
+        ctx.fillText(`HP: ${st.hp}%  |  Очки: ${st.score}  |  Пасажири: ${st.passengers}  |  ${st.streets[st.streetIdx]}  |  Камера: ${camLabels[st.camMode]}`, 24, 37);
 
-    const cvs = document.getElementById('minigameCanvas');
-    const ctx = cvs.getContext('2d');
-    const W = cvs.width, H = cvs.height;
+        if (st.taxiMsgTimer > 0 && st.taxiMsg) {
+            ctx.fillStyle = 'rgba(15,23,42,0.88)';
+            ctx.fillRect(W * 0.5 - 240, 62, 480, 34);
+            ctx.fillStyle = '#fef08a';
+            ctx.font = 'bold 14px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(st.taxiMsg, W * 0.5, 84);
+        }
 
-    const L = keys.left || mgInput.left;
-    const R = keys.right || mgInput.right;
-    const U = keys.up || mgInput.up;
-    const D = keys.down || mgInput.down;
-    if (mgInput.action) triggerMiniAction();
+        // Кнопки: ВЛІВО, ВПРАВО, 3 ВИДИ КАМЕРИ, КАРТА
+        const btnY = H - 68;
+        const btnH = 54;
+        st.uiButtons = [
+            { id: 'left',  label: '⬅ ВЛІВО',   x: 18,       y: btnY, w: 145, h: btnH, bg: '#2563eb' },
+            { id: 'right', label: 'ВПРАВО ➡',  x: 175,      y: btnY, w: 145, h: btnH, bg: '#2563eb' },
+            { id: 'cam',   label: '📷 КАМЕРА',  x: W - 330,  y: btnY, w: 155, h: btnH, bg: '#d97706' },
+            { id: 'map',   label: '🗺 КАРТА',   x: W - 163,  y: btnY, w: 145, h: btnH, bg: '#059669' }
+        ];
+        for (const btn of st.uiButtons) {
+            ctx.fillStyle = btn.bg;
+            ctx.fillRect(btn.x, btn.y, btn.w, btn.h);
+            ctx.strokeStyle = '#f8fafc';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(btn.x, btn.y, btn.w, btn.h);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 15px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(btn.label, btn.x + btn.w / 2, btn.y + 33);
+        }
 
-    ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(0, 0, W, H);
+        if (st.mapOpen) {
+            drawCityMap(60, 72, W - 120, H - 156, true);
+        }
 
-    if (st.lvlIdx === 0) {
-        drawCossackEggCatcher(ctx, W, H, st);
     } else if (st.lvlIdx === 1) {
         ctx.fillStyle = '#2e5927';
         ctx.fillRect(0, H - 36, W, 36);
