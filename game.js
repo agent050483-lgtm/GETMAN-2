@@ -8962,3 +8962,69 @@ window.isGodMode = function() {
         };
     }
 })();
+
+
+// === V37: Анімація піднімання яничара по драбині/канату + уповільнене піднімання ворогів ===
+(function() {
+    const climbImgs = [];
+    for (let i = 0; i < 6; i++) {
+        const img = new Image();
+        img.src = `enemy_b1_1_climb_${i}.png`;
+        climbImgs.push(img);
+    }
+
+    function isJanissary(en) {
+        if (!en) return false;
+        const t = String(en.type || en.kind || en.spriteKey || en.label || '').toLowerCase();
+        return t.includes('b1_1') || t.includes('яничар') || t.includes('janissary') || (en.era === 1 && en.isBoss === false && t.includes('enemy'));
+    }
+
+    function isEnemyClimbing(en) {
+        if (!en) return false;
+        if (en.climbing || en.onLadder || en.onRope) return true;
+        if (typeof en._climbingTargetY === 'number' && Math.abs((en.y || 0) - en._climbingTargetY) > 4) return true;
+        return false;
+    }
+
+    // Уповільнюємо вертикальне піднімання ворогів по драбинах/канатах (~0.55x від швидкості ходьби)
+    setInterval(function() {
+        const list = (typeof enemies !== 'undefined' && Array.isArray(enemies)) ? enemies : [];
+        for (let i = 0; i < list.length; i++) {
+            const en = list[i];
+            if (!en || en.defeated || en.dead) continue;
+            if (!isEnemyClimbing(en)) continue;
+
+            if (typeof en._v37PrevY === 'number') {
+                const dy = en.y - en._v37PrevY;
+                if (Math.abs(dy) > 0.05) {
+                    const walkSpd = Math.max(1.2, Math.abs(en.vx || en.speed || 2.0));
+                    const maxClimbStep = walkSpd * 0.55;
+                    if (Math.abs(dy) > maxClimbStep) {
+                        en.y = en._v37PrevY + Math.sign(dy) * maxClimbStep;
+                    }
+                    en._v37ClimbPhase = (en._v37ClimbPhase || 0) + 0.14;
+                }
+            }
+            en._v37PrevY = en.y;
+        }
+    }, 33);
+
+    // Підміна спрайту при малюванні яничара на драбині/канаті
+    const origDrawImage = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function(img) {
+        try {
+            if (img && img.src && img.src.includes('enemy_b1_1') && !img.src.includes('climb_')) {
+                const list = (typeof enemies !== 'undefined' && Array.isArray(enemies)) ? enemies : [];
+                const active = list.find(e => e && !e.defeated && !e.dead && isJanissary(e) && isEnemyClimbing(e));
+                if (active) {
+                    const idx = Math.floor(((active._v37ClimbPhase || (performance.now() * 0.008)) % 6 + 6) % 6);
+                    const cImg = climbImgs[idx];
+                    if (cImg && cImg.complete && cImg.naturalWidth > 0) {
+                        arguments[0] = cImg;
+                    }
+                }
+            }
+        } catch (e) {}
+        return origDrawImage.apply(this, arguments);
+    };
+})();
