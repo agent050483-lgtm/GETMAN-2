@@ -8599,9 +8599,11 @@ window.isGodMode = function() {
 
 
 
-// === V33: Прив'язка предметів до платформ, видимі шкали HP ворогів, без rAF-хаку швидкості ===
+// === V35: Шкала HP ворога під його назвою (1.8 с при зміні HP) + Тест міні-ігор у Режимі БОГА ===
 (function() {
-    // 1. Прив'язка предметів (кущів, сердець, монет тощо) до найближчої опори/платформи
+    const SHOW_MS = 1800;
+    const FADE_MS = 350;
+
     function snapItemsToPlatforms() {
         try {
             const plats = (typeof platforms !== 'undefined' && Array.isArray(platforms)) ? platforms : [];
@@ -8629,93 +8631,120 @@ window.isGodMode = function() {
                     const dy = gY - (it.y + ih);
                     if (dy > 0 && dy < 120) targetY = gY - ih;
                 }
-                if (targetY !== null) {
-                    it.y = targetY;
-                }
+                if (targetY !== null) it.y = targetY;
             }
         } catch (e) {}
     }
 
-    // 2. Шкали HP ворогів зверху через DOM-оверлей (тільки коли є живі вороги на екрані)
     function getEnemyList() {
         if (typeof enemies !== 'undefined' && Array.isArray(enemies) && enemies.length) return enemies;
         if (Array.isArray(window.enemies) && window.enemies.length) return window.enemies;
         return [];
     }
 
-    function ensureHp(e, i) {
-        if (!e._v33Max) {
-            const mod = i % 3;
-            const maxH = e.isBoss ? 6 : (mod === 0 ? 4 : (mod === 1 ? 3 : 2));
-            e._v33Max = maxH;
-            e._v33Hp = maxH;
-            e._v33Last = (typeof e.hp === 'number') ? e.hp : maxH;
+    function trackEnemyHp(e, idx) {
+        if (!e) return null;
+        const now = performance.now();
+        const rawHp = (typeof e.hp === 'number') ? e.hp : null;
+        if (typeof e._v35MaxHp !== 'number' || e._v35MaxHp <= 0) {
+            const base = (typeof e.maxHp === 'number' && e.maxHp > 0)
+                ? e.maxHp
+                : (rawHp !== null && rawHp > 0 ? rawHp : (e.isBoss ? 6 : 3));
+            e._v35MaxHp = Math.max(base, rawHp || base);
+            e._v35LastHp = (rawHp !== null) ? rawHp : e._v35MaxHp;
+            e._v35ShowUntil = 0;
+        } else if (rawHp !== null && rawHp > e._v35MaxHp) {
+            e._v35MaxHp = rawHp;
         }
-        if (typeof e.hp === 'number' && e.hp < e._v33Last) {
-            e._v33Hp = Math.max(0, e._v33Hp - Math.max(1, e._v33Last - e.hp));
+        if (rawHp !== null && rawHp !== e._v35LastHp) {
+            e._v35LastHp = rawHp;
+            if (rawHp > 0 && !e.dead && !e.defeated) {
+                e._v35ShowUntil = now + SHOW_MS;
+            } else {
+                e._v35ShowUntil = 0;
+            }
         }
-        if (typeof e.hp === 'number') e._v33Last = e.hp;
         return e;
     }
 
-    function syncOverlay() {
-        snapItemsToPlatforms();
-
-        const host = document.getElementById('v32-enemy-bars');
+    function drawEnemyHpBarsCanvas() {
         const cvs = document.getElementById('gameCanvas');
-        if (!host || !cvs) return;
-
         const menu = document.getElementById('main-menu');
-        const menuVisible = menu && !menu.classList.contains('hidden');
-        const rect = cvs.getBoundingClientRect();
-        const isPlaying = !menuVisible && rect.width > 80 && rect.height > 80;
-
+        if (!cvs || (menu && !menu.classList.contains('hidden'))) return;
         const list = getEnemyList();
-        if (!isPlaying || !list.length) {
-            host.style.display = 'none';
-            host.innerHTML = '';
-            return;
-        }
+        if (!list.length) return;
+        const ctx = cvs.getContext('2d');
+        if (!ctx) return;
 
-        const scaleX = rect.width / (cvs.width || rect.width || 1);
-        const scaleY = rect.height / (cvs.height || rect.height || 1);
         const camX = (typeof camera === 'object' && camera && typeof camera.x === 'number') ? camera.x : 0;
         const camY = (typeof camera === 'object' && camera && typeof camera.y === 'number') ? camera.y : 0;
+        const now = performance.now();
 
-        let html = '';
+        ctx.save();
         for (let i = 0; i < list.length; i++) {
-            const e = ensureHp(list[i], i);
-            if (!e || e.dead) continue;
-            const ex = rect.left + ((e.x || 0) - camX) * scaleX;
-            const ey = rect.top + ((e.y || 0) - camY) * scaleY;
-            const ew = (e.w || 60) * scaleX;
-            if (ex < rect.left - 120 || ex > rect.right + 120) continue;
+            const e = trackEnemyHp(list[i], i);
+            if (!e || e.dead || e.defeated) continue;
+            if (typeof e.hp === 'number' && e.hp <= 0) continue;
+            if (!e._v35ShowUntil || now > e._v35ShowUntil) continue;
 
-            const maxH = e._v33Max || 4;
-            const curH = Math.max(0, Math.min(maxH, e._v33Hp ?? maxH));
-            const pct = (curH / maxH) * 100;
-            const color = pct > 60 ? '#22c55e' : (pct > 34 ? '#f59e0b' : '#ef4444');
-            const bw = Math.max(40, Math.min(82, ew * 0.78));
+            const rem = e._v35ShowUntil - now;
+            const alpha = rem < FADE_MS ? Math.max(0, rem / FADE_MS) : 1;
+
+            const ex = (e.x || 0) - camX;
+            const ey = (e.y || 0) - camY;
+            const ew = e.w || 60;
+            const bw = Math.max(46, Math.min(96, ew * 0.85));
             const bx = ex + (ew - bw) * 0.5;
-            const by = Math.max(rect.top + 4, ey - 14);
+            // Малюється над ворогом, під його назвою (label малюється біля ey - 8)
+            const by = ey + 2;
 
-            html += `<div style="position:fixed;left:${bx.toFixed(1)}px;top:${by.toFixed(1)}px;width:${bw.toFixed(1)}px;height:6px;background:rgba(15,10,8,0.82);border:1px solid rgba(255,244,196,0.85);border-radius:3px;overflow:hidden;">` +
-                    `<div style="width:${pct.toFixed(1)}%;height:100%;background:${color};"></div>` +
-                    `</div>`;
-        }
+            const maxH = Math.max(1, e._v35MaxHp || e.maxHp || 1);
+            const curH = Math.max(0, Math.min(maxH, (typeof e.hp === 'number') ? e.hp : maxH));
+            const pct = curH / maxH;
+            const color = pct > 0.6 ? '#22c55e' : (pct > 0.34 ? '#f59e0b' : '#ef4444');
 
-        if (html) {
-            host.style.display = 'block';
-            host.innerHTML = html;
-        } else {
-            host.style.display = 'none';
-            host.innerHTML = '';
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = 'rgba(15, 10, 8, 0.88)';
+            ctx.fillRect(bx - 1, by - 1, bw + 2, 8);
+            ctx.fillStyle = color;
+            ctx.fillRect(bx, by, bw * pct, 6);
+            ctx.strokeStyle = 'rgba(255, 244, 196, 0.95)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(bx - 0.5, by - 0.5, bw + 1, 7);
         }
+        ctx.restore();
+        window.__getmanV35LastDraw = performance.now();
+    }
+
+    // Приховуємо старий постійний DOM-оверлей V32/V33
+    const oldHost = document.getElementById('v32-enemy-bars');
+    if (oldHost) {
+        oldHost.style.display = 'none';
+        oldHost.innerHTML = '';
+    }
+
+    // Перехоплюємо drawGame, якщо існує, щоб шкала малювалась у головному кадрі
+    if (typeof drawGame === 'function') {
+        const origDrawGame = drawGame;
+        drawGame = function() {
+            const r = origDrawGame.apply(this, arguments);
+            drawEnemyHpBarsCanvas();
+            return r;
+        };
     }
 
     let prevHeroHp = null;
     setInterval(function() {
-        syncOverlay();
+        snapItemsToPlatforms();
+        const list = getEnemyList();
+        for (let i = 0; i < list.length; i++) trackEnemyHp(list[i], i);
+
+        // Резервний рендер, якщо гра не викликає drawGame
+        if (!window.__getmanV35LastDraw || (performance.now() - window.__getmanV35LastDraw) > 120) {
+            const anyActive = list.some(e => e && !e.dead && !e.defeated && e._v35ShowUntil && performance.now() <= e._v35ShowUntil);
+            if (anyActive) drawEnemyHpBarsCanvas();
+        }
+
         if (typeof player === 'object' && player && typeof player.hp === 'number') {
             const maxHp = player.maxHp || 100;
             if (prevHeroHp !== null && player.hp !== prevHeroHp) {
@@ -8724,11 +8753,73 @@ window.isGodMode = function() {
                 if (box && fill) {
                     fill.style.width = Math.max(0, Math.min(100, (player.hp / Math.max(1, maxHp)) * 100)) + '%';
                     box.classList.add('active');
-                    clearTimeout(window._v33HeroTimer);
-                    window._v33HeroTimer = setTimeout(() => box.classList.remove('active'), 1600);
+                    clearTimeout(window._v35HeroTimer);
+                    window._v35HeroTimer = setTimeout(() => box.classList.remove('active'), 1600);
                 }
             }
             prevHeroHp = player.hp;
         }
-    }, 80);
+    }, 60);
+
+    // Тестовий лаунчер міні-ігор для режиму БОГА
+    window.openGodMiniGamesModal = function() {
+        if (typeof window.isGodMode === 'function' && !window.isGodMode()) {
+            alert('Спочатку увімкніть «Режим БОГА» у налаштуваннях.');
+            return;
+        }
+        let modal = document.getElementById('god-minigames-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'god-minigames-modal';
+            modal.className = 'overlay';
+            modal.style.zIndex = '99999';
+            modal.innerHTML = `
+                <div class="modal-card" style="max-width:620px;width:94%;padding:20px;background:#1a120b;color:#fff4c4;border:2px solid #eab308;border-radius:12px;">
+                    <h3 style="margin:0 0 12px 0;">🎮 Міні-ігри з рівнів (тест у Режимі БОГА)</h3>
+                    <div id="god-minigames-list" style="display:flex;flex-direction:column;gap:8px;max-height:62vh;overflow:auto;"></div>
+                    <div style="margin-top:14px;display:flex;justify-content:flex-end;">
+                        <button type="button" class="fs-btn" onclick="closeGodMiniGamesModal()">Закрити</button>
+                    </div>
+                </div>`;
+            document.body.appendChild(modal);
+        }
+
+        const metaMap = (typeof MINI_GAME_META !== 'undefined' && MINI_GAME_META) ? MINI_GAME_META : {};
+        const levelsArr = (typeof LEVELS !== 'undefined' && Array.isArray(LEVELS)) ? LEVELS : [];
+        const total = Math.max(Object.keys(metaMap).length, levelsArr.length, 12);
+        const listEl = document.getElementById('god-minigames-list');
+
+        const rows = [];
+        for (let i = 0; i < total; i++) {
+            const m = metaMap[i];
+            const lvl = levelsArr[i];
+            const lvlName = (lvl && (lvl.name || lvl.title)) ? (lvl.name || lvl.title) : ('Рівень ' + (i + 1));
+            const mgTitle = (m && m.title) ? m.title : ('Міні-гра рівня ' + (i + 1));
+            rows.push(
+                '<button type="button" class="fs-btn" style="text-align:left;padding:10px 12px;" onclick="launchGodMiniGame(' + i + ')">' +
+                '▶ <b>Рівень ' + (i + 1) + '</b> — ' + mgTitle +
+                ' <span style="opacity:0.75;font-size:0.88em;">(' + lvlName + ')</span>' +
+                '</button>'
+            );
+        }
+        listEl.innerHTML = rows.join('');
+        modal.classList.remove('hidden');
+        modal.style.display = 'flex';
+    };
+
+    window.closeGodMiniGamesModal = function() {
+        const modal = document.getElementById('god-minigames-modal');
+        if (modal) {
+            modal.classList.add('hidden');
+            modal.style.display = 'none';
+        }
+    };
+
+    window.launchGodMiniGame = function(lvlIdx) {
+        closeGodMiniGamesModal();
+        if (typeof closeGameSettingsModal === 'function') closeGameSettingsModal();
+        if (typeof startMiniGameForLevel === 'function') {
+            startMiniGameForLevel(lvlIdx);
+        }
+    };
 })();

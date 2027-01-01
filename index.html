@@ -365,6 +365,9 @@
                     <span>⚡ Режим БОГА (безсмертя, всі рівні + бонусні, безлім монет):</span>
                     <input type="checkbox" id="cfg-god-mode" onchange="saveGameSettingsFromUI()" style="width:22px; height:22px; cursor:pointer;">
                 </label>
+                <div style="margin-top:10px; display:flex; justify-content:flex-end;">
+                    <button id="god-minigames-btn" type="button" class="fs-btn" onclick="openGodMiniGamesModal()" style="background:#7c2d12;color:#fef08a;border-color:#facc15;">🎮 Міні-ігри (тест)</button>
+                </div>
             <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
                 <button type="button" class="fs-btn" onclick="resetGameSettings()">Скинути</button>
                 <button type="button" class="fs-btn fs-btn-main" onclick="closeGameSettingsModal()">Зберегти і закрити</button>
