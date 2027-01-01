@@ -8504,3 +8504,90 @@ window.isGodMode = function() {
         }
     }, 100);
 })();
+
+
+// === V29: Анімація ляпаса долонею у міні-грі "Вдар ворога" ===
+(function() {
+    if (typeof whackState === 'undefined') return;
+    whackState.slapAnim = whackState.slapAnim || { active: 0, side: 1, t: 0 };
+
+    const origBuy = window.buyAndExecuteWhack;
+    if (typeof origBuy === 'function') {
+        window.buyAndExecuteWhack = function(kind, cost) {
+            const isSlap = (kind === 'slap' || !kind);
+            const res = origBuy.apply(this, arguments);
+            if (isSlap) {
+                whackState.slapAnim = {
+                    active: 1.0,
+                    side: (whackState.hits % 2 === 0) ? 1 : -1,
+                    t: performance.now()
+                };
+            }
+            return res;
+        };
+    }
+
+    const origDraw = window.drawWhackBoss;
+    if (typeof origDraw === 'function') {
+        window.drawWhackBoss = function() {
+            origDraw.apply(this, arguments);
+            const cvs = document.getElementById('whackBossCanvas');
+            if (!cvs || !whackState.slapAnim || whackState.slapAnim.active <= 0) return;
+            const ctx = cvs.getContext('2d');
+            if (!ctx) return;
+
+            const p = whackState.slapAnim.active; // 1.0 -> 0.0
+            const side = whackState.slapAnim.side;
+            const w = cvs.width, h = cvs.height;
+            const cx = w * 0.5, cy = h * 0.5;
+
+            ctx.save();
+            // Смуги руху (motion lines)
+            if (p > 0.35) {
+                ctx.strokeStyle = `rgba(255, 245, 190, ${Math.min(0.9, p)})`;
+                ctx.lineWidth = 4;
+                for (let i = -2; i <= 2; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(cx + side * (160 + p * 90), cy + i * 24);
+                    ctx.lineTo(cx + side * (45 * p), cy + i * 18);
+                    ctx.stroke();
+                }
+            }
+
+            // Відкрита долоня ляпаса
+            const travel = (1 - p) * 140;
+            const hx = cx + side * (210 - travel);
+            const hy = cy - 15 + Math.sin(p * Math.PI) * 18;
+            ctx.translate(hx, hy);
+            ctx.scale(side * 1.15, 1.15);
+            ctx.rotate(-0.28 * p);
+
+            // Долоня + пальці
+            ctx.fillStyle = '#f3c69f';
+            ctx.strokeStyle = '#4a2511';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.roundRect(-38, -28, 76, 72, 22);
+            ctx.fill();
+            ctx.stroke();
+
+            for (let f = 0; f < 4; f++) {
+                ctx.beginPath();
+                ctx.roundRect(-32 + f * 18, -68 - (f === 1 || f === 2 ? 8 : 0), 15, 46, 7);
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            // Спалах удару
+            if (p > 0.55) {
+                ctx.fillStyle = `rgba(255, 215, 64, ${(p - 0.55) * 1.8})`;
+                ctx.beginPath();
+                ctx.arc(-side * 20, 0, 52 * p, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+
+            whackState.slapAnim.active = Math.max(0, whackState.slapAnim.active - 0.085);
+        };
+    }
+})();
