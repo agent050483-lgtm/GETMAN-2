@@ -5043,12 +5043,13 @@ function triggerMiniAction() {
             st.mapOpen = false;
             st.mapCooldown = 0;
             st.checkpoints = [
-                { name: 'Майдан Відродження', dist: 0, x: 0.22, y: 0.22 },
-                { name: 'Сквер Героїв', dist: 450, x: 0.36, y: 0.34 },
-                { name: 'Вул. Симона Петлюри', dist: 950, x: 0.45, y: 0.48 },
-                { name: 'Вул. Гунська', dist: 1500, x: 0.32, y: 0.66 },
-                { name: 'Пр. Грушевського', dist: 2100, x: 0.72, y: 0.56 },
-                { name: 'Старий замок', dist: 2800, x: 0.54, y: 0.86 }
+                { name: 'Майдан Відродження', dist: 0, x: 0.36, y: 0.16 },
+                { name: 'Сквер Героїв', dist: 450, x: 0.31, y: 0.30 },
+                { name: 'Вул. Симона Петлюри', dist: 950, x: 0.46, y: 0.42 },
+                { name: 'Вул. Гунська', dist: 1500, x: 0.33, y: 0.65 },
+                { name: 'Пр. Грушевського', dist: 2100, x: 0.76, y: 0.52 },
+                { name: 'Вул. Драй-Хмари', dist: 2550, x: 0.46, y: 0.80 },
+                { name: 'Старий замок', dist: 3000, x: 0.54, y: 0.92 }
             ];
             st.streets = [
                 'вул. Князів Коріатовичів',
@@ -5420,13 +5421,38 @@ function triggerMiniAction() {
             // Сітка вулиць Кам'янця
             ctx.strokeStyle = '#64748b';
             ctx.lineWidth = isModal ? 3 : 1.5;
-            const hRoads = [0.22, 0.48, 0.66, 0.86];
-            const vRoads = [0.22, 0.45, 0.72];
+            // Зелені зони (Сквер Героїв, стадіон ім. Тонкочеєва)
+            ctx.fillStyle = 'rgba(34, 197, 94, 0.16)';
+            ctx.fillRect(mx + mw * 0.25, my + mh * 0.22, mw * 0.17, mh * 0.18);
+            ctx.fillRect(mx + mw * 0.82, my + mh * 0.20, mw * 0.13, mh * 0.30);
+
+            // Сітка магістралей Кам'янця-Подільського за скріншотами
+            const hRoads = [0.16, 0.42, 0.65, 0.80];
+            const vRoads = [0.15, 0.28, 0.46, 0.61, 0.76, 0.90];
             for (const r of hRoads) {
                 ctx.beginPath(); ctx.moveTo(mx + 8, my + mh * r); ctx.lineTo(mx + mw - 8, my + mh * r); ctx.stroke();
             }
             for (const r of vRoads) {
                 ctx.beginPath(); ctx.moveTo(mx + mw * r, my + 8); ctx.lineTo(mx + mw * r, my + mh - 8); ctx.stroke();
+            }
+            if (isModal) {
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '11px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('вул. Князів Коріатовичів', mx + mw * 0.50, my + mh * 0.16 - 5);
+                ctx.fillText('вул. Симона Петлюри', mx + mw * 0.50, my + mh * 0.42 - 5);
+                ctx.fillText('вул. Гунська', mx + mw * 0.36, my + mh * 0.65 - 5);
+                ctx.fillText('вул. Драй-Хмари', mx + mw * 0.44, my + mh * 0.80 - 5);
+                ctx.save();
+                ctx.translate(mx + mw * 0.61 - 6, my + mh * 0.52);
+                ctx.rotate(-Math.PI / 2);
+                ctx.fillText('вул. Степана Бандери', 0, 0);
+                ctx.restore();
+                ctx.save();
+                ctx.translate(mx + mw * 0.76 + 10, my + mh * 0.52);
+                ctx.rotate(-Math.PI / 2);
+                ctx.fillText('просп. Грушевського', 0, 0);
+                ctx.restore();
             }
 
             // Точки маршруту
