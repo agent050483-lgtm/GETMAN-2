@@ -5007,7 +5007,12 @@ function triggerMiniAction() {
             playSfx('pickup');
         }
     } else if (st.lvlIdx === 10) {
-        // === V39.9: 5-поверхівки по боках (вид зверху з антенами і тінями), реальні знаки ПДР України, гарантовані питання, спрайт людини вид зверху ===
+        const cvs = document.getElementById('miniGameCanvas') || document.querySelector('canvas');
+        if (!cvs) return;
+        const ctx = cvs.getContext('2d');
+        const W = cvs.width || 960;
+        const H = cvs.height || 540;
+        // === V40.0 (виправлено ReferenceError: cvs/W/H/ctx + збільшена карта Кам'янця-Подільського): 5-поверхівки по боках (вид зверху з антенами і тінями), реальні знаки ПДР України, гарантовані питання, спрайт людини вид зверху ===
         if (!st.taxiInit) {
             st.taxiInit = true;
             st.lane = 2; // 0,1 = зустрічні; 2,3 = попутні (правосторонній рух України)
@@ -5351,7 +5356,7 @@ function triggerMiniAction() {
         }
 
         const paused = !!st.quizActive;
-        const roadW = Math.min(W * 0.52, 440);
+        const roadW = Math.min(W * 0.64, 580);
         const roadLeft = (W - roadW) / 2;
         const laneW = roadW / 4;
 
@@ -10042,7 +10047,7 @@ window.isGodMode = function() {
     const dmgImgs = [];
     for (let i = 1; i <= 6; i++) {
         const img = new Image();
-        img.src = `boss_dmg_${i}.png`;
+        img.src = (i % 2 === 1 ? 'boss_whack_1.png' : 'boss_whack_2.png');
         dmgImgs.push(img);
     }
     whackState.dmgTier = whackState.dmgTier || 0;
