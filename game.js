@@ -5017,7 +5017,7 @@ function triggerMiniAction() {
         const U = (typeof keys !== 'undefined' && keys.up) || (typeof mgInput !== 'undefined' && mgInput.up);
         const D = (typeof keys !== 'undefined' && keys.down) || (typeof mgInput !== 'undefined' && mgInput.down);
         // === V40.0 (виправлено ReferenceError: cvs/W/H/ctx + збільшена карта Кам'янця-Подільського): 5-поверхівки по боках (вид зверху з антенами і тінями), реальні знаки ПДР України, гарантовані питання, спрайт людини вид зверху ===
-        if (!st.taxiInit) {
+        if (!st.taxiInit || !Array.isArray(st.buildings) || !Array.isArray(st.signs) || !Array.isArray(st.pedestrians) || !Array.isArray(st.traffic)) {
             st.taxiInit = true;
             st.lane = 2; // 0,1 = зустрічні; 2,3 = попутні (правосторонній рух України)
             st.laneX = 0;
@@ -5395,7 +5395,9 @@ function triggerMiniAction() {
             }
 
             // Рух 5-поверхівок і дерев
-            for (const b of st.buildings) {
+            if (!Array.isArray(st.buildings)) st.buildings = [];
+            if (!Array.isArray(st.buildings)) st.buildings = [];
+        for (const b of st.buildings) {
                 b.y += roadSpeed * 1.45;
                 if (b.y > H + 120) b.y -= 6 * 185;
             }
