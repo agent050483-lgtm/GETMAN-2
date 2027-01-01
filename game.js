@@ -5012,6 +5012,10 @@ function triggerMiniAction() {
         const ctx = cvs.getContext('2d');
         const W = cvs.width || 960;
         const H = cvs.height || 540;
+        const L = (typeof keys !== 'undefined' && keys.left) || (typeof mgInput !== 'undefined' && mgInput.left);
+        const R = (typeof keys !== 'undefined' && keys.right) || (typeof mgInput !== 'undefined' && mgInput.right);
+        const U = (typeof keys !== 'undefined' && keys.up) || (typeof mgInput !== 'undefined' && mgInput.up);
+        const D = (typeof keys !== 'undefined' && keys.down) || (typeof mgInput !== 'undefined' && mgInput.down);
         // === V40.0 (виправлено ReferenceError: cvs/W/H/ctx + збільшена карта Кам'янця-Подільського): 5-поверхівки по боках (вид зверху з антенами і тінями), реальні знаки ПДР України, гарантовані питання, спрайт людини вид зверху ===
         if (!st.taxiInit) {
             st.taxiInit = true;
@@ -5356,7 +5360,7 @@ function triggerMiniAction() {
         }
 
         const paused = !!st.quizActive;
-        const roadW = Math.min(W * 0.64, 580);
+        const roadW = Math.min(W * 0.72, 720);
         const roadLeft = (W - roadW) / 2;
         const laneW = roadW / 4;
 
