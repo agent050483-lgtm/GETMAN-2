@@ -3561,6 +3561,45 @@ function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
             ctx.fillStyle = "#ff8a80";
             ctx.fillText(en.label, en.x + en.w / 2, en.y - 8);
             ctx.textAlign = "left";
+            // V36: шкала HP ворога під його назвою, з'являється на 1.8 с при зміні HP
+            if (typeof en.hp === 'number') {
+                if (typeof en._v36MaxHp !== 'number' || en._v36MaxHp <= 0) {
+                    en._v36MaxHp = Math.max(en.maxHp || en.hp || 1, en.hp || 1);
+                    en._v36LastHp = en.hp;
+                    en._v36ShowUntil = 0;
+                } else if (en.hp > en._v36MaxHp) {
+                    en._v36MaxHp = en.hp;
+                }
+                if (en.hp !== en._v36LastHp) {
+                    en._v36LastHp = en.hp;
+                    if (en.hp > 0 && !en.defeated && !en.dead) {
+                        en._v36ShowUntil = performance.now() + 1800;
+                    } else {
+                        en._v36ShowUntil = 0;
+                    }
+                }
+                const nowHp = performance.now();
+                if (en.hp > 0 && !en.defeated && !en.dead && en._v36ShowUntil && nowHp <= en._v36ShowUntil) {
+                    const rem = en._v36ShowUntil - nowHp;
+                    const alpha = rem < 350 ? Math.max(0, rem / 350) : 1;
+                    const barW = 84;
+                    const barH = 6;
+                    const bx = en.x + en.w / 2 - barW / 2;
+                    const by = en.y - 2;
+                    const pct = Math.max(0, Math.min(1, en.hp / Math.max(1, en._v36MaxHp)));
+                    const col = pct > 0.6 ? '#22c55e' : (pct > 0.34 ? '#f59e0b' : '#ef4444');
+                    ctx.save();
+                    ctx.globalAlpha = alpha;
+                    ctx.fillStyle = 'rgba(15, 10, 8, 0.88)';
+                    ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+                    ctx.fillStyle = col;
+                    ctx.fillRect(bx, by, barW * pct, barH);
+                    ctx.strokeStyle = 'rgba(255, 244, 196, 0.95)';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(bx - 0.5, by - 0.5, barW + 1, barH + 1);
+                    ctx.restore();
+                }
+            }
         }
 
         // Хмаринка з фразою ворога при наближенні
@@ -8822,4 +8861,104 @@ window.isGodMode = function() {
             startMiniGameForLevel(lvlIdx);
         }
     };
+})();
+
+// === V36: Накопичувальні спрайти пошкоджень + покращена анімація кожного удару у "Вдар ворога" ===
+(function() {
+    if (typeof whackState === 'undefined') return;
+    const dmgImgs = [];
+    for (let i = 1; i <= 6; i++) {
+        const img = new Image();
+        img.src = `boss_dmg_${i}.png`;
+        dmgImgs.push(img);
+    }
+    whackState.dmgTier = whackState.dmgTier || 0;
+    whackState.hitAnim = whackState.hitAnim || { active: 0, kind: 'slap', side: 1, particles: [] };
+
+    const origBuy = window.buyAndExecuteWhack;
+    if (typeof origBuy === 'function') {
+        window.buyAndExecuteWhack = function(kind, cost) {
+            const res = origBuy.apply(this, arguments);
+            // Накопичення стадії пошкоджень з кожним ударом (1..6)
+            const hits = whackState.hits || 1;
+            whackState.dmgTier = Math.min(6, Math.max(whackState.dmgTier || 0, Math.ceil(hits / 2)));
+            const side = (hits % 2 === 0) ? 1 : -1;
+            const particles = [];
+            for (let k = 0; k < 10; k++) {
+                const ang = (Math.PI * 2 * k) / 10 + (Math.random() - 0.5) * 0.3;
+                const spd = 2.5 + Math.random() * 4.5;
+                particles.push({
+                    x: 0, y: -15,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd - 1.5,
+                    r: 3 + Math.random() * 4,
+                    life: 1.0
+                });
+            }
+            whackState.hitAnim = { active: 1.0, kind: kind || 'slap', side, particles };
+            return res;
+        };
+    }
+
+    const origDraw = window.drawWhackBoss;
+    if (typeof origDraw === 'function') {
+        window.drawWhackBoss = function() {
+            origDraw.apply(this, arguments);
+            const cvs = document.getElementById('whackBossCanvas');
+            if (!cvs) return;
+            const ctx = cvs.getContext('2d');
+            if (!ctx) return;
+
+            const w = cvs.width, h = cvs.height;
+            const cx = w * 0.5, cy = h * 0.52;
+
+            // Малюємо накопичувальний спрайт пошкоджень поверх портрета боса
+            const tier = whackState.dmgTier || 0;
+            if (tier > 0) {
+                const dImg = dmgImgs[Math.min(dmgImgs.length - 1, tier - 1)];
+                if (dImg && dImg.complete && dImg.naturalWidth > 0) {
+                    ctx.save();
+                    const shakeX = (whackState.shake > 0.5) ? (Math.random() - 0.5) * whackState.shake * 0.5 : 0;
+                    const recX = (whackState.recoilX || 0) * 0.65;
+                    const recRot = (whackState.recoilRot || 0) * 0.6;
+                    ctx.translate(cx + recX + shakeX, cy);
+                    ctx.rotate(recRot);
+                    const drawH = h * 0.68;
+                    const drawW = drawH * (dImg.naturalWidth / dImg.naturalHeight);
+                    ctx.globalAlpha = 0.92;
+                    ctx.drawImage(dImg, -drawW * 0.5, -drawH * 0.48, drawW, drawH);
+                    ctx.restore();
+                }
+            }
+
+            // Анімація поточного удару + іскри/зірки
+            const ha = whackState.hitAnim;
+            if (ha && ha.active > 0) {
+                ctx.save();
+                const p = ha.active;
+                const s = ha.side;
+                for (const pt of ha.particles) {
+                    pt.x += pt.vx;
+                    pt.y += pt.vy;
+                    pt.life *= 0.88;
+                    if (pt.life > 0.05) {
+                        ctx.globalAlpha = pt.life;
+                        ctx.fillStyle = (ha.kind === 'slap') ? '#fde047' : '#fb7185';
+                        ctx.beginPath();
+                        ctx.arc(cx + pt.x, cy + pt.y, pt.r, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+                // Ударна хвиля
+                ctx.globalAlpha = p * 0.7;
+                ctx.strokeStyle = '#fef08a';
+                ctx.lineWidth = 4 * p;
+                ctx.beginPath();
+                ctx.arc(cx + s * 10, cy - 10, (1 - p) * 95 + 18, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+                ha.active = Math.max(0, ha.active - 0.075);
+            }
+        };
+    }
 })();
