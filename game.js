@@ -10539,3 +10539,123 @@ window.isGodMode = function() {
         return origDrawImage.apply(this, arguments);
     };
 })();
+
+
+// === V40.9: Крилатий лицар (enemy_b1_5) — 4 HP (4 удари шаблею / 2 постріли з пістоля), анімація смерті, звук стогону та плавна заміна на надгробок (~1с) ===
+(function() {
+    if (window.__getmanV409Applied) return;
+    window.__getmanV409Applied = true;
+
+    const knightDieImgs = [];
+    for (let i = 0; i < 6; i++) {
+        const im = new Image();
+        im.src = `enemy_b1_5_die_${i}.png`;
+        knightDieImgs.push(im);
+    }
+
+    const knightGroanAudio = new Audio('knight_death_groan.wav');
+    knightGroanAudio.volume = 0.85;
+
+    function isWingedKnight(en) {
+        if (!en) return false;
+        const t = String(en.type || en.kind || en.enemyType || en.spriteName || en.id || '').toLowerCase();
+        const s = (en.sprite && en.sprite.src) ? String(en.sprite.src).toLowerCase() : '';
+        return t.includes('b1_5') || t.includes('knight') || t.includes('hussar') || s.includes('enemy_b1_5');
+    }
+
+    // Призначаємо 4 HP всім крилатим лицарям (4 удари шаблею або 2 постріли з пістоля по 2 урону)
+    function initKnightHP(en) {
+        if (en && isWingedKnight(en) && !en._v409HpInit) {
+            en.hp = 4;
+            en.maxHp = 4;
+            en._v409HpInit = true;
+        }
+    }
+
+    function playKnightGroan() {
+        try {
+            knightGroanAudio.currentTime = 0;
+            knightGroanAudio.play().catch(() => {});
+        } catch (e) {}
+    }
+
+    // Стан анімації смерті: ~0.9s на 6 кадрів (150ms на кадр), потім ~1.0s плавний crossfade в надгробок
+    setInterval(function() {
+        const list = (typeof enemies !== 'undefined' && Array.isArray(enemies)) ? enemies : [];
+        const now = performance.now();
+
+        for (let i = 0; i < list.length; i++) {
+            const en = list[i];
+            if (!en) continue;
+            initKnightHP(en);
+
+            // Якщо HP <= 0 або ворог щойно став dead/defeated, запускаємо анімацію смерті
+            if (isWingedKnight(en) && (en.dead || en.defeated || (typeof en.hp === 'number' && en.hp <= 0))) {
+                if (!en._v409Dying && !en._v409DeathDone) {
+                    en._v409Dying = true;
+                    en._v409DeathStart = now;
+                    en._v409DeathFrame = 0;
+                    en._v409GraveAlpha = 0;
+                    playKnightGroan();
+                }
+            }
+
+            if (en._v409Dying) {
+                const elapsed = now - en._v409DeathStart;
+                // 0..900 мс: програємо 6 кадрів смерті
+                if (elapsed < 900) {
+                    en._v409DeathFrame = Math.min(5, Math.floor(elapsed / 150));
+                    en._v409GraveAlpha = 0;
+                }
+                // 900..1900 мс (~1 секунда): останній кадр плавно змінюється надгробком
+                else if (elapsed < 1900) {
+                    en._v409DeathFrame = 5;
+                    en._v409GraveAlpha = (elapsed - 900) / 1000;
+                } else {
+                    en._v409DeathFrame = 5;
+                    en._v409GraveAlpha = 1;
+                    en._v409Dying = false;
+                    en._v409DeathDone = true;
+                }
+            }
+        }
+    }, 30);
+
+    // Перехоплюємо малювання enemy_b1_5 для показу кадрів смерті та плавного переходу в надгробок
+    const origDrawImage = CanvasRenderingContext2D.prototype.drawImage;
+    let inV409Draw = false;
+
+    CanvasRenderingContext2D.prototype.drawImage = function(img) {
+        try {
+            const src = img && img.src ? String(img.src) : '';
+            if (!inV409Draw && src.includes('enemy_b1_5') && !src.includes('enemy_b1_5_die_')) {
+                const list = (typeof enemies !== 'undefined' && Array.isArray(enemies)) ? enemies : [];
+                const dx = arguments[1], dy = arguments[2], dw = arguments[3], dh = arguments[4];
+                if (typeof dx === 'number' && typeof dy === 'number') {
+                    const match = list.find(en => en && en._v409Dying && isWingedKnight(en) &&
+                        Math.abs((en.x || 0) - dx) < 80 && Math.abs((en.y || 0) - dy) < 80);
+                    if (match) {
+                        const frameImg = knightDieImgs[match._v409DeathFrame || 0];
+                        if (frameImg && frameImg.complete && frameImg.naturalWidth > 0) {
+                            inV409Draw = true;
+                            const fade = match._v409GraveAlpha || 0;
+                            if (fade > 0) {
+                                this.save();
+                                this.globalAlpha = Math.max(0, 1 - fade);
+                                origDrawImage.call(this, frameImg, dx, dy, dw || match.w || 64, dh || match.h || 80);
+                                this.restore();
+                            } else {
+                                origDrawImage.call(this, frameImg, dx, dy, dw || match.w || 64, dh || match.h || 80);
+                            }
+                            inV409Draw = false;
+                            return;
+                        }
+                    }
+                }
+            }
+        } catch (e) {
+            inV409Draw = false;
+        }
+        return origDrawImage.apply(this, arguments);
+    };
+})();
