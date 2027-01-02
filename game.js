@@ -10313,3 +10313,92 @@ window.isGodMode = function() {
         };
     }
 })();
+
+// === V40.7: Підключення спрайтів із синяками та відео ляпаса ===
+(function() {
+    if (typeof whackState === 'undefined') return;
+
+    const BRUISE_SPRITES = [
+        'путін синяк1 _2.png',
+        'путін синяк2 _2.png'
+    ];
+    const SLAP_VIDEOS = [
+        'WhatsApp Video 2027-01-01 at 22.55.41.mp4',
+        'WhatsApp Video 2027-01-01 at 22.55.41 (1).mp4'
+    ];
+
+    const bruiseImgs = BRUISE_SPRITES.map(src => {
+        const im = new Image();
+        im.src = encodeURI(src);
+        return im;
+    });
+
+    function playSlapVideo(idx) {
+        const cvs = document.getElementById('whackBossCanvas');
+        if (!cvs || !cvs.parentElement) return;
+        const parent = cvs.parentElement;
+        if (getComputedStyle(parent).position === 'static') {
+            parent.style.position = 'relative';
+        }
+
+        let vid = document.getElementById('whackSlapVideoOverlay');
+        if (!vid) {
+            vid = document.createElement('video');
+            vid.id = 'whackSlapVideoOverlay';
+            vid.playsInline = true;
+            vid.style.position = 'absolute';
+            vid.style.inset = '0';
+            vid.style.width = '100%';
+            vid.style.height = '100%';
+            vid.style.objectFit = 'contain';
+            vid.style.pointerEvents = 'none';
+            vid.style.zIndex = '5';
+            vid.style.borderRadius = 'inherit';
+            parent.appendChild(vid);
+        }
+
+        vid.src = encodeURI(SLAP_VIDEOS[idx % SLAP_VIDEOS.length]);
+        vid.style.display = 'block';
+        vid.currentTime = 0;
+        vid.play().catch(() => {
+            vid.muted = true;
+            vid.play().catch(() => {});
+        });
+        vid.onended = () => {
+            vid.style.display = 'none';
+            if (typeof renderWhackBossCanvas === 'function') renderWhackBossCanvas();
+        };
+    }
+
+    // Перемикаємо спрайт боса на версію з синяками після ударів
+    const origRender = window.renderWhackBossCanvas;
+    if (typeof origRender === 'function') {
+        window.renderWhackBossCanvas = function() {
+            const origImg = whackBossImgs[whackState.bossIdx];
+            let swapped = false;
+            if (whackState.hits >= 2 && bruiseImgs[1] && bruiseImgs[1].complete && bruiseImgs[1].naturalWidth > 0) {
+                whackBossImgs[whackState.bossIdx] = bruiseImgs[1];
+                swapped = true;
+            } else if (whackState.hits >= 1 && bruiseImgs[0] && bruiseImgs[0].complete && bruiseImgs[0].naturalWidth > 0) {
+                whackBossImgs[whackState.bossIdx] = bruiseImgs[0];
+                swapped = true;
+            }
+            origRender.apply(this, arguments);
+            if (swapped) whackBossImgs[whackState.bossIdx] = origImg;
+        };
+    }
+
+    // Запускаємо відео ляпаса при виборі "Ляпас" або кліку по босу
+    const origBuy = window.buyAndExecuteWhack;
+    if (typeof origBuy === 'function') {
+        window.buyAndExecuteWhack = function(kind, cost) {
+            const prevHits = whackState.hits;
+            const res = origBuy.apply(this, arguments);
+            const isSlap = (kind === 'slap' || !kind);
+            if (isSlap && whackState.hits > prevHits) {
+                playSlapVideo(whackState.hits - 1);
+            }
+            return res;
+        };
+    }
+})();
