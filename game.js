@@ -10402,3 +10402,140 @@ window.isGodMode = function() {
         };
     }
 })();
+
+
+// === V40.8: Яничар на драбині/канаті (анімація, швидкості, Z-порядок перед драбиною) та анти-телепорт ворогів ===
+(function() {
+    if (window.__getmanV408Applied) return;
+    window.__getmanV408Applied = true;
+
+    const climbFrames = [];
+    for (let i = 0; i < 6; i++) {
+        const im = new Image();
+        im.src = `enemy_b1_1_climb_${i}.png`;
+        climbFrames.push(im);
+    }
+
+    function isJanissary(en) {
+        if (!en) return false;
+        const t = String(en.type || en.kind || en.enemyType || en.id || '').toLowerCase();
+        const n = String(en.name || '').toLowerCase();
+        return t.includes('b1_1') || t.includes('janissary') || t.includes('yanychar') || n.includes('яничар');
+    }
+
+    function findClimbableAt(en) {
+        if (!en) return null;
+        const ex = (en.x || 0) + (en.w || 48) * 0.5;
+        const ey = (en.y || 0) + (en.h || 72) * 0.5;
+        const lads = (typeof ladders !== 'undefined' && Array.isArray(ladders)) ? ladders : [];
+        for (const lad of lads) {
+            if (!lad) continue;
+            if (ex >= lad.x - 16 && ex <= lad.x + (lad.w || 48) + 16 &&
+                ey >= lad.y - 24 && ey <= lad.y + (lad.h || 180) + 24) {
+                return { kind: 'ladder', obj: lad };
+            }
+        }
+        const rps = (typeof ropes !== 'undefined' && Array.isArray(ropes)) ? ropes : [];
+        for (const rp of rps) {
+            if (!rp) continue;
+            if (Math.abs(ex - rp.x) <= 28 &&
+                ey >= rp.y - 24 && ey <= rp.y + (rp.h || 180) + 24) {
+                return { kind: 'rope', obj: rp };
+            }
+        }
+        return null;
+    }
+
+    // Контроль стану, швидкостей і анти-телепорту ворогів (без зайвих зміщень)
+    setInterval(function() {
+        const list = (typeof enemies !== 'undefined' && Array.isArray(enemies)) ? enemies : [];
+        const now = performance.now();
+
+        for (let i = 0; i < list.length; i++) {
+            const en = list[i];
+            if (!en || en.defeated || en.dead) continue;
+
+            // Анти-телепорт: фіксуємо різкі стрибки координат поза лазінням
+            if (typeof en._v408LastX === 'number' && typeof en._v408LastY === 'number') {
+                const dx = Math.abs(en.x - en._v408LastX);
+                const dy = Math.abs(en.y - en._v408LastY);
+                const maxStepX = 85;
+                const maxStepY = 85;
+                if (dx > maxStepX && !en._v408Climbing) {
+                    en.x = en._v408LastX + Math.sign(en.x - en._v408LastX) * 12;
+                }
+                if (dy > maxStepY && !en._v408Climbing) {
+                    en.y = en._v408LastY;
+                }
+            }
+
+            const hit = findClimbableAt(en);
+            const movingVert = Math.abs(en.vy || 0) > 0.15 || Boolean(en._climbingDir);
+            const activeClimb = Boolean(hit && (en.climbing || en.onLadder || en.onRope || movingVert));
+
+            if (!activeClimb) {
+                en.climbing = false;
+                en.onLadder = false;
+                en.onRope = false;
+                en._v408Climbing = false;
+                en._v408ClimbKind = null;
+            } else {
+                en._v408Climbing = true;
+                en._v408ClimbKind = hit.kind;
+                en.onLadder = (hit.kind === 'ladder');
+                en.onRope = (hit.kind === 'rope');
+                en.climbing = true;
+
+                // Швидкості підйому:
+                // драбина -> 88-90% базової швидкості
+                // канат -> 75-80% базової швидкості
+                const baseSpd = (typeof en.speed === 'number' && en.speed > 0) ? en.speed : 2.1;
+                const targetSpd = (hit.kind === 'rope') ? baseSpd * 0.78 : baseSpd * 0.89;
+                if (en._climbingDir) {
+                    const step = Math.sign(en._climbingDir) * targetSpd;
+                    en.y = en._v408LastY + step;
+                }
+
+                // Анімація кадрів лазіння (трохи повільніше: ~135 мс)
+                if (!en._v408FrameTick || now - en._v408FrameTick > 135) {
+                    en._v408ClimbFrame = ((en._v408ClimbFrame || 0) + 1) % climbFrames.length;
+                    en._v408FrameTick = now;
+                }
+            }
+
+            en._v408LastX = en.x;
+            en._v408LastY = en.y;
+        }
+    }, 33);
+
+    // Малюємо яничара на лазінні ПОВЕРХ драбини/канату (ближчий шар до камери)
+    const origDrawImage = CanvasRenderingContext2D.prototype.drawImage;
+    const queuedClimbers = [];
+    let flushing = false;
+
+    CanvasRenderingContext2D.prototype.drawImage = function(img) {
+        try {
+            const src = img && img.src ? String(img.src) : '';
+            const isLadOrRope = src.includes('ladder_sprite') || src.includes('rope_sprite');
+            if (isLadOrRope && !flushing) {
+                const args = Array.prototype.slice.call(arguments);
+                const res = origDrawImage.apply(this, args);
+
+                const list = (typeof enemies !== 'undefined' && Array.isArray(enemies)) ? enemies : [];
+                for (const en of list) {
+                    if (!en || en.defeated || en.dead || !en._v408Climbing || !isJanissary(en)) continue;
+                    const frame = climbFrames[(en._v408ClimbFrame || 0) % climbFrames.length];
+                    if (frame && frame.complete && frame.naturalWidth > 0) {
+                        flushing = true;
+                        origDrawImage.call(this, frame, en.x, en.y, en.w || 52, en.h || 78);
+                        flushing = false;
+                    }
+                }
+                return res;
+            }
+        } catch (e) {
+            flushing = false;
+        }
+        return origDrawImage.apply(this, arguments);
+    };
+})();
